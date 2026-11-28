@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { auth } from "@/auth"
 import { getHymn, getRelatedHymns, getHymnsFilterData } from "@/lib/api/hymns"
-import { absoluteUrl, jsonLd } from "@/lib/seo"
+import { absoluteUrl, cleanTitle, htmlToText, jsonLd, truncate } from "@/lib/seo"
 import Navbar from "@/components/Navbar"
 import HymnPlayer from "@/components/hymns/HymnPlayer"
 import ShareButton from "@/components/ShareButton"
@@ -31,16 +31,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // lyrics" on every hymn, so most pages offered Google something they did not
   // have — and a snippet a page does not deliver is worse than a plain one.
   const hasLyrics = !!hymn.lyrics?.trim()
-  const description =
-    hymn.description ??
-    (hasLyrics
-      ? `Listen to the Ethiopian Orthodox Tewahedo mezmur "${hymn.title}"${singers ? ` by ${singers}` : ""} with lyrics on EOTC Media. ` +
-        `"${hymn.title}" መዝሙር ከግጥሙ ጋር ያዳምጡ።`
-      : `Listen to the Ethiopian Orthodox Tewahedo mezmur "${hymn.title}"${singers ? ` by ${singers}` : ""} on EOTC Media. ` +
-        `"${hymn.title}" መዝሙር ያዳምጡ።`)
+  const title = cleanTitle(hymn.title)
+  // The stored description is the YouTube one: subscribe calls, bank account
+  // numbers, form links. As the search snippet it was costing clicks, so the
+  // snippet comes from the lyrics when there are any, and a plain line if not.
+  const lyricsText = hasLyrics ? htmlToText(hymn.lyrics!) : ""
+  const description = lyricsText
+    ? truncate(`${title}${singers ? ` — ${singers}` : ""}: ${lyricsText}`)
+    : `Listen to the Ethiopian Orthodox Tewahedo mezmur "${title}"${singers ? ` by ${singers}` : ""} on EOTC Media. ` +
+      `"${title}" መዝሙር ያዳምጡ።`
   const thumbnail = hymn.thumbnailMaxres || hymn.thumbnailStandard || hymn.thumbnailHigh
   return {
-    title: `${hymn.title} — Mezmur | መዝሙር`,
+    title: `${title}${hasLyrics ? " | ግጥም Lyrics" : " | መዝሙር Mezmur"}`,
     description,
     keywords: [
       hymn.title, "mezmur", "EOTC mezmur", "Ethiopian Orthodox hymn", "መዝሙር", "ኦርቶዶክስ መዝሙር",
@@ -48,7 +50,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ],
     alternates: { canonical: `/hymns/${encodeURIComponent(hymn.slug)}` },
     openGraph: {
-      title: `${hymn.title} — Mezmur | መዝሙር`,
+      title: `${title} — Mezmur | መዝሙር`,
       description,
       url: `/hymns/${encodeURIComponent(hymn.slug)}`,
       type: "video.other",
@@ -56,7 +58,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
     twitter: {
       card: "summary_large_image",
-      title: `${hymn.title} — Mezmur`,
+      title: `${title} — Mezmur`,
       description,
       images: thumbnail ? [thumbnail] : undefined,
     },

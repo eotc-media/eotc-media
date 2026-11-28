@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 import Link from "next/link"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
@@ -23,8 +23,17 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
   const channel = await prisma.smChannel.findUnique({ where: { slug: decodeURIComponent(slug) } })
-  if (!channel) return { title: "Channel — EOTC Media" }
-  return { title: `${channel.name} — Sermons | EOTC Media` }
+  if (!channel) return { title: "Channel" }
+  const path = `/sermons/channels/${encodeURIComponent(channel.slug)}`
+  const description =
+    `Ethiopian Orthodox Tewahedo sermons from ${channel.name} on EOTC Media. ` +
+    `የ${channel.name} የኦርቶዶክስ ተዋሕዶ ስብከቶች።`
+  return {
+    title: `${channel.name} — Sermons | ስብከት`,
+    description,
+    alternates: { canonical: path },
+    openGraph: { title: `${channel.name} — Sermons`, description, url: path },
+  }
 }
 
 const PAGE_SIZE = 24
@@ -53,7 +62,17 @@ export default async function SermonChannelPage({ params, searchParams }: PagePr
       getSermonsFilterData(),
     ])
 
-  if (!channel) notFound()
+  if (!channel) {
+    // Old numeric-id URLs (before September) go to the slug page.
+    if (/^\d+$/.test(channelSlug)) {
+      const old = await prisma.smChannel.findUnique({
+        where: { id: parseInt(channelSlug) },
+        select: { slug: true },
+      })
+      if (old) permanentRedirect(`/sermons/channels/${encodeURIComponent(old.slug)}`)
+    }
+    notFound()
+  }
 
   const { sermons, total } = await getSermons({
     channelId: channel.id, languageId, categoryId, subCategoryId, sort, userId,

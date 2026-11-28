@@ -26,9 +26,9 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
   const preacher = await prisma.smPreacher.findUnique({ where: { slug: decodeURIComponent(slug) } })
-  if (!preacher) return { title: "Preacher — EOTC Media" }
+  if (!preacher) return { title: "Preacher" }
   return {
-    title: `Sermons by ${preacher.name} — EOTC Media`,
+    title: `${preacher.name} — Sermons | ስብከቶች`,
     description:
       `Ethiopian and Eritrean Orthodox Tewahedo Church sermons by ${preacher.name}. ` +
       `የ${preacher.name} ስብከቶች።`,

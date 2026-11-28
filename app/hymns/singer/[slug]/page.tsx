@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { getHymns, getHymnsFilterData } from "@/lib/api/hymns"
@@ -22,8 +22,17 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
   const singer = await prisma.hmSinger.findUnique({ where: { slug: decodeURIComponent(slug) } })
-  if (!singer) return { title: "Singer — EOTC Media" }
-  return { title: `Hymns by ${singer.name} — EOTC Media` }
+  if (!singer) return { title: "Singer" }
+  const path = `/hymns/singer/${encodeURIComponent(singer.slug)}`
+  const description =
+    `Listen to Ethiopian Orthodox Tewahedo mezmur by ${singer.name} on EOTC Media. ` +
+    `የ${singer.name} መዝሙሮች ያዳምጡ።`
+  return {
+    title: `${singer.name} — Mezmur | መዝሙሮች`,
+    description,
+    alternates: { canonical: path },
+    openGraph: { title: `${singer.name} — Mezmur`, description, url: path },
+  }
 }
 
 const PAGE_SIZE = 24
@@ -49,7 +58,18 @@ export default async function SingerHymnsPage({ params, searchParams }: PageProp
       getHymnsFilterData(),
     ])
 
-  if (!singer) notFound()
+  if (!singer) {
+    // Singers were addressed by numeric id until September; those URLs are
+    // still crawled and some ranked (one had 215 clicks in June), so redirect.
+    if (/^\d+$/.test(singerSlug)) {
+      const old = await prisma.hmSinger.findUnique({
+        where: { id: parseInt(singerSlug) },
+        select: { slug: true },
+      })
+      if (old) permanentRedirect(`/hymns/singer/${encodeURIComponent(old.slug)}`)
+    }
+    notFound()
+  }
 
   const { hymns, total } = await getHymns({
     singerId: singer.id, languageId, categoryId, subCategoryId, sort, userId,

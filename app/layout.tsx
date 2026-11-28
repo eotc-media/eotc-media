@@ -31,9 +31,9 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   keywords: SITE_KEYWORDS,
   applicationName: SITE_NAME,
-  alternates: {
-    canonical: "/",
-  },
+  // No canonical here: metadata is inherited, so a canonical of "/" in the root
+  // layout told Google that every page without its own (channels, singers,
+  // listings) was a copy of the homepage. Each page sets its own instead.
   openGraph: {
     type: "website",
     url: SITE_URL,

@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { auth } from "@/auth"
 import { getSermon, getRelatedSermons } from "@/lib/api/sermons"
-import { absoluteUrl, jsonLd } from "@/lib/seo"
+import { absoluteUrl, cleanTitle, jsonLd } from "@/lib/seo"
 import Navbar from "@/components/Navbar"
 import SermonPlayer from "@/components/sermons/SermonPlayer"
 import SermonAbout from "@/components/sermons/SermonAbout"
@@ -25,13 +25,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!result) return {}
   const { sermon } = result
   const preachers = sermon.preachers?.map(p => p.name).join(", ")
+  const title = cleanTitle(sermon.title)
+  // Not sermon.description: it is the YouTube one (subscribe calls, links,
+  // account numbers), which made a poor search snippet.
   const description =
-    sermon.description ??
-    `Watch the Ethiopian Orthodox Tewahedo sermon "${sermon.title}"${preachers ? ` by ${preachers}` : ""} on EOTC Media. ` +
-    `"${sermon.title}" ስብከት ይመልከቱ።`
+    `Watch the Ethiopian Orthodox Tewahedo sermon "${title}"${preachers ? ` by ${preachers}` : ""} on EOTC Media. ` +
+    `"${title}" ስብከት ይመልከቱ።`
   const thumbnail = sermon.thumbnailMaxres || sermon.thumbnailStandard || sermon.thumbnailHigh
   return {
-    title: `${sermon.title} — Sermon | ስብከት`,
+    title: `${title} — Sermon | ስብከት`,
     description,
     keywords: [
       sermon.title, "Ethiopian Orthodox sermon", "Amharic sermon", "EOTC teaching", "ስብከት", "መንፈሳዊ ትምህርት",
@@ -39,7 +41,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ],
     alternates: { canonical: `/sermons/${encodeURIComponent(sermon.slug)}` },
     openGraph: {
-      title: `${sermon.title} — Sermon | ስብከት`,
+      title: `${title} — Sermon | ስብከት`,
       description,
       url: `/sermons/${encodeURIComponent(sermon.slug)}`,
       type: "video.other",
@@ -47,7 +49,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
     twitter: {
       card: "summary_large_image",
-      title: `${sermon.title} — Sermon`,
+      title: `${title} — Sermon`,
       description,
       images: thumbnail ? [thumbnail] : undefined,
     },

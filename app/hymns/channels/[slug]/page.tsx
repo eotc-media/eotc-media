@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 import Link from "next/link"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
@@ -23,8 +23,17 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
   const channel = await prisma.hmChannel.findUnique({ where: { slug: decodeURIComponent(slug) } })
-  if (!channel) return { title: "Channel — EOTC Media" }
-  return { title: `${channel.title} — Hymns | EOTC Media` }
+  if (!channel) return { title: "Channel" }
+  const path = `/hymns/channels/${encodeURIComponent(channel.slug)}`
+  const description =
+    `Ethiopian Orthodox Tewahedo mezmur from ${channel.title} on EOTC Media. ` +
+    `የ${channel.title} የኦርቶዶክስ ተዋሕዶ መዝሙሮች።`
+  return {
+    title: `${channel.title} — Mezmur | መዝሙር`,
+    description,
+    alternates: { canonical: path },
+    openGraph: { title: `${channel.title} — Mezmur`, description, url: path },
+  }
 }
 
 const PAGE_SIZE = 24
@@ -53,7 +62,19 @@ export default async function ChannelHymnsPage({ params, searchParams }: PagePro
       getHymnsFilterData(),
     ])
 
-  if (!channel) notFound()
+  if (!channel) {
+    // Channels were addressed by numeric id until September. Those URLs are
+    // still linked and crawled (most of the 404s in Search Console), so send
+    // them to the slug page instead of a dead end.
+    if (/^\d+$/.test(channelSlug)) {
+      const old = await prisma.hmChannel.findUnique({
+        where: { id: parseInt(channelSlug) },
+        select: { slug: true },
+      })
+      if (old) permanentRedirect(`/hymns/channels/${encodeURIComponent(old.slug)}`)
+    }
+    notFound()
+  }
 
   const { hymns, total } = await getHymns({
     channelId: channel.id, languageId, categoryId, subCategoryId, sort, userId,

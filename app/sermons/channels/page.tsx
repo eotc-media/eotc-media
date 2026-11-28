@@ -5,7 +5,10 @@ import Navbar from "@/components/Navbar"
 import SermonSidebar from "@/components/sermons/SermonSidebar"
 import SermonChannelInfiniteGrid from "@/components/sermons/SermonChannelInfiniteGrid"
 
-export const metadata: Metadata = { title: "Channels — Sermons | EOTC Media" }
+export const metadata: Metadata = {
+  title: "Sermon channels | የስብከት ቻናሎች",
+  alternates: { canonical: "/sermons/channels" },
+}
 
 const PAGE_SIZE = 24
 
