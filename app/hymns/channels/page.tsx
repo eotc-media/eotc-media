@@ -5,7 +5,10 @@ import Navbar from "@/components/Navbar"
 import HymnSidebar from "@/components/hymns/HymnSidebar"
 import ChannelInfiniteGrid from "@/components/hymns/ChannelInfiniteGrid"
 
-export const metadata: Metadata = { title: "Channels — Hymns | EOTC Media" }
+export const metadata: Metadata = {
+  title: "Mezmur channels | የመዝሙር ቻናሎች",
+  alternates: { canonical: "/hymns/channels" },
+}
 
 const PAGE_SIZE = 24
 
