@@ -17,7 +17,7 @@ interface ImportWork {
   author: string; authorAm: string | null; description: string; descriptionAm: string | null
   source: string; position: number; sections: ImportSection[]
 }
-interface ImportBook { id: number; match: string; work: string; range?: { from: number; to: number } }
+interface ImportBook { id?: number; match: string; work: string; range?: { from: number; to: number } }
 
 const SLUG = /^[a-z0-9-]{1,80}$/
 const str = (v: unknown, max: number) => (typeof v === "string" && v.length <= max ? v : null)
@@ -74,12 +74,16 @@ export async function POST(req: NextRequest) {
 
   let linked = 0
   for (const b of (Array.isArray(body.books) ? body.books : []) as ImportBook[]) {
-    if (!Number.isInteger(b.id) || typeof b.match !== "string" || typeof b.work !== "string") continue
+    if (typeof b.match !== "string" || typeof b.work !== "string") continue
     const target = await prisma.cfWork.findUnique({ where: { slug: b.work }, select: { id: true } })
     if (!target) continue
-    // Only the book with this id whose title matches, and only if not linked yet.
+    // With an id: that book, if its title contains the match. Without one: the
+    // book whose title is exactly the match. Either way only if not linked yet.
+    const which = Number.isInteger(b.id)
+      ? { id: b.id, name: { contains: b.match, mode: "insensitive" as const } }
+      : { name: { equals: b.match, mode: "insensitive" as const } }
     const r = await prisma.cbBook.updateMany({
-      where: { id: b.id, cfWorkId: null, name: { contains: b.match, mode: "insensitive" } },
+      where: { ...which, cfWorkId: null },
       data: { cfWorkId: target.id, cfFromSection: b.range?.from ?? null, cfToSection: b.range?.to ?? null },
     })
     linked += r.count

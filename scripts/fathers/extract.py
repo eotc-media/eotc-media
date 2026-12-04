@@ -5,10 +5,11 @@ as published by the Christian Classics Ethereal Library, which marks each
 volume "Public Domain" (<DC.Rights>). Download the volumes first, e.g.
 
     curl -L -o anf01.xml https://ccel.org/ccel/schaff/anf01.xml
+    curl -L -o npnf111.xml https://ccel.org/ccel/schaff/npnf111.xml
 
 then run, from anywhere:
 
-    python3 -I scripts/fathers/extract.py <dir with anfNN.xml> > fathers.json
+    python3 -I scripts/fathers/extract.py <dir with the volumes> [--only=slug,slug] > fathers.json
 
 Footnotes, editors' introductions and page markers are dropped; the
 translators' own [bracketed] insertions are kept. Each work becomes an ordered
@@ -71,6 +72,19 @@ WORKS = [
     {"slug": "irenaeus-against-heresies-3", "vol": "anf01", "ids": ["ix.iv"], "mode": "chapters"},
     {"slug": "irenaeus-against-heresies-4", "vol": "anf01", "ids": ["ix.vi"], "mode": "chapters"},
     {"slug": "irenaeus-against-heresies-5", "vol": "anf01", "ids": ["ix.vii"], "mode": "chapters"},
+    # St John Chrysostom (Nicene and Post-Nicene Fathers, First Series)
+    {
+        "slug": "chrysostom-romans", "vol": "npnf111", "ids": ["vii"], "mode": "chapters",
+        # The Oxford translator's preface; Chrysostom's own Argument is kept.
+        "skip_titles": ["Preface to Homilies on Romans."],
+        # Headings printed again at the top of each homily (the chapter title
+        # has them): the title page, "Homily I.", the verse reference.
+        "drop_lead": [
+            r"^Homily [IVXLC]+\.$", r"^Rom\. [IVXLC]+\. [\d,\s\-–]+\.?$",
+        ],
+        # The Argument begins with the volume's title page: drop up to its heading.
+        "drop_until": r"^The Argument\.$",
+    },
 ]
 
 
@@ -142,6 +156,14 @@ def extract(work, roots):
                             current["paragraphs"].append(p)
                 continue
             paras = paragraphs(ch)
+            until = work.get("drop_until")
+            if until:
+                hit = next((i for i, x in enumerate(paras[:20]) if re.match(until, x)), None)
+                if hit is not None:
+                    paras = paras[hit + 1:]
+            lead = [re.compile(r, re.I) for r in work.get("drop_lead", [])]
+            while paras and any(r.match(paras[0]) for r in lead):
+                paras = paras[1:]
             if work["mode"] == "first_paragraph":
                 paras = paras[:1]
             if prefix:
@@ -155,9 +177,13 @@ def extract(work, roots):
 
 def main():
     src = sys.argv[1]
-    roots = {v: ET.parse(f"{src}/{v}.xml").getroot() for v in sorted({w["vol"] for w in WORKS})}
+    # --only=slug,slug extracts just those works (and needs just their volumes).
+    only_arg = next((a for a in sys.argv[2:] if a.startswith("--only=")), None)
+    only = set(only_arg[len("--only="):].split(",")) if only_arg else None
+    works = [w for w in WORKS if not only or w["slug"] in only]
+    roots = {v: ET.parse(f"{src}/{v}.xml").getroot() for v in sorted({w["vol"] for w in works})}
     out = []
-    for w in WORKS:
+    for w in works:
         sections = extract(w, roots)
         out.append({"slug": w["slug"], "sections": sections, "words": sum(s["words"] for s in sections)})
     json.dump(out, sys.stdout, ensure_ascii=False, indent=1)

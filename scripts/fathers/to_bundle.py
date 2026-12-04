@@ -175,6 +175,16 @@ META = {
         description="On the salvation of the flesh, the resurrection and the world to come.",
         description_am="ስለ ሥጋ መዳን፣ ስለ ትንሣኤና ስለሚመጣው ዓለም።",
     ),
+    # ── St John Chrysostom ────────────────────────────────────────────────────
+    "chrysostom-romans": dict(
+        collection="St John Chrysostom", short="Homilies on Romans", short_am="ድርሳናት በሮሜ መልእክት",
+        title="Homilies on the Epistle to the Romans", title_am="በሮሜ መልእክት ላይ የተሰጡ ድርሳናት",
+        author="St John Chrysostom", author_am="ቅዱስ ዮሐንስ አፈወርቅ",
+        description="Thirty-two homilies preached in Antioch, going through St Paul's letter to the Romans verse by verse, each closing with counsel for daily Christian life.",
+        description_am="በአንጾኪያ የተሰበኩ ሠላሳ ሁለት ድርሳናት፤ የቅዱስ ጳውሎስን የሮሜ መልእክት ቁጥር በቁጥር ይተረጉማሉ፣ እያንዳንዱም ለዕለት ተዕለት የክርስትና ሕይወት በሚሆን ምክር ይደመደማል።",
+        position=23,  # after the 22 Ante-Nicene works, whatever the file holds
+        source="Nicene and Post-Nicene Fathers, First Series, vol. 11 (1889), via the Christian Classics Ethereal Library. Public domain.",
+    ),
 }
 
 SOURCE = "Ante-Nicene Fathers (1885–1887), via the Christian Classics Ethereal Library. Public domain."
@@ -199,6 +209,8 @@ BOOK_LINKS = [
     (220, "Resurrection", "justin-resurrection", None), (221, "Martyrdom", "martyrdom-of-justin", None),
     (222, "Book I", "irenaeus-against-heresies-1", None), (223, "Book III", "irenaeus-against-heresies-3", None),
     (224, "Book IV", "irenaeus-against-heresies-4", None), (225, "Book V", "irenaeus-against-heresies-5", None),
+    # Books entries added after the work: no id yet, so found by exact title.
+    (None, "Homilies on Romans", "chrysostom-romans", None),
 ]
 
 
@@ -222,9 +234,9 @@ def main():
             "short": m["short"], "shortAm": m["short_am"],
             "author": m["author"], "authorAm": m["author_am"],
             "description": m["description"], "descriptionAm": m["description_am"],
-            "source": SOURCE,
+            "source": m.get("source", SOURCE),
             # Shelf order is the order of the full list, whatever is included.
-            "position": pos,
+            "position": m.get("position", pos),
             "sections": [
                 {"position": i, "title": sec["title"], "words": sec["words"], "paragraphs": sec["paragraphs"]}
                 for i, sec in enumerate(w["sections"], start=1)
@@ -232,7 +244,7 @@ def main():
         })
     included = {w["slug"] for w in out_works}
     books = [
-        {"id": bid, "match": match, "work": slug, **({"range": {"from": r[0], "to": r[1]}} if r else {})}
+        {**({"id": bid} if bid else {}), "match": match, "work": slug, **({"range": {"from": r[0], "to": r[1]}} if r else {})}
         for bid, match, slug, r in BOOK_LINKS if slug in included
     ]
     json.dump({"format": "eotc-library/1", "works": out_works, "books": books}, sys.stdout, ensure_ascii=False)
