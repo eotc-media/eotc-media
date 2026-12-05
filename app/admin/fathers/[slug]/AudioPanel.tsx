@@ -23,11 +23,7 @@ export default function AudioPanel({ slug, audio }: { slug: string; audio: WorkA
     setMessage("")
     try {
       const { tracks } = await call({ librivoxId: Number(id) })
-      for (let i = 0; i < tracks.length; i++) {
-        setMessage(`Copying track ${i + 1} of ${tracks.length}: ${tracks[i].title}…`)
-        await call({ librivoxId: Number(id), index: i })
-      }
-      setMessage(`Done: ${tracks.length} tracks copied.`)
+      setMessage(`Done: ${tracks} tracks, played from archive.org.`)
       router.refresh()
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Failed")
@@ -65,7 +61,7 @@ export default function AudioPanel({ slug, audio }: { slug: string; audio: WorkA
         <button onClick={add} disabled={busy || !id} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />} {audio ? "Replace audio" : "Add audio"}
         </button>
-        <p className="text-xs text-muted-foreground">The id is the number in the LibriVox book&apos;s API link; the tracks are copied into R2.</p>
+        <p className="text-xs text-muted-foreground">The id is the number in the LibriVox book&apos;s API link. The audio plays from archive.org; only the track list is saved.</p>
       </div>
       {message && <p className="mt-2 text-sm">{message}</p>}
     </div>
