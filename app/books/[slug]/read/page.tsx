@@ -5,6 +5,7 @@ import { auth } from "@/auth"
 import { getBookReading, saveReadingProgress } from "@/lib/books-reader"
 import Navbar from "@/components/Navbar"
 import BookReader from "@/components/books/BookReader"
+import AudioDock from "@/components/books/AudioDock"
 import PdfReader from "@/components/books/PdfReader"
 import { prisma } from "@/lib/prisma"
 import { bookFileUrl } from "@/lib/book-assets"
@@ -53,9 +54,11 @@ export default async function ReadBookPage({ params, searchParams }: Props) {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-      <main className="pt-16">
+      <main className={`pt-16 ${reading.audio ? "pb-24" : ""}`}>
         <BookReader key={reading.current.sectionId} reading={reading} />
       </main>
+      {/* Outside the chapter, so the audio plays on across chapters */}
+      {reading.audio && <AudioDock audio={reading.audio} />}
     </div>
   )
 }
