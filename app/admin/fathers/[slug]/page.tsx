@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma"
 import { readWorkAmharic, readWorkText } from "@/lib/library"
 import { PageHeader } from "@/components/admin/shared/PageHeader"
 import FathersReview from "./FathersReview"
+import AudioPanel from "./AudioPanel"
+import { readWorkAudio } from "@/lib/library-audio"
 
 export default async function AdminFathersWorkPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
@@ -14,11 +16,12 @@ export default async function AdminFathersWorkPage({ params }: { params: Promise
     },
   })
   if (!work) notFound()
-  const [text, amharic] = await Promise.all([readWorkText(slug), readWorkAmharic(slug)])
+  const [text, amharic, audio] = await Promise.all([readWorkText(slug), readWorkAmharic(slug), readWorkAudio(slug)])
 
   return (
     <div className="space-y-6">
       <PageHeader title={work.title} description={`${work.author} · Amharic translation, chapter by chapter`} />
+      <AudioPanel slug={work.slug} audio={audio} />
       <FathersReview
         slug={work.slug}
         sections={work.sections.map(s => {

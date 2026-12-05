@@ -7,6 +7,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, NotebookPen } from "lucide-react"
 import type { BookReading } from "@/lib/books-reader"
 import NotesLayout from "@/components/home/NotesLayout"
 import NoteEditor from "@/components/home/NoteEditor"
+import ChapterAudio from "./ChapterAudio"
 import { useTr } from "@/components/home/shared"
 
 /** A book from Books, read online one chapter at a time, with a note beside it. */
@@ -76,6 +77,7 @@ export default function BookReader({ reading }: { reading: BookReading }) {
         }
       >
         <div>
+          {reading.audio && <ChapterAudio key={current.index} audio={reading.audio} />}
           <article className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
             <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
             {am && (

@@ -1,3 +1,4 @@
+import { readWorkAudio, trackFor, trackUrl } from "@/lib/library-audio"
 import { prisma } from "@/lib/prisma"
 import { readApprovedAmharic, readWorkText } from "@/lib/library"
 
@@ -23,6 +24,14 @@ export interface BookReading {
   }
   note: string
   signedIn: boolean
+  /** A LibriVox recording of the work, when it has one. */
+  audio: {
+    readers: string[]
+    librivoxUrl: string
+    tracks: { number: number; title: string; url: string; seconds: number }[]
+    /** The track holding this chapter, if known. */
+    current: number | null
+  } | null
 }
 
 /** What the book page needs to offer reading online: null if the book has no text. */
@@ -90,10 +99,11 @@ export async function getBookReading(slug: string, userId: number | undefined, r
   const plain = (t: string) => (prefix && sections.every(s => s.title.startsWith(prefix)) ? t.slice(prefix.length) : t)
 
   const cur = sections[index - 1]
-  const [text, amharic, note] = await Promise.all([
+  const [text, amharic, note, audio] = await Promise.all([
     readWorkText(work.slug),
     readApprovedAmharic(work.slug),
     userId ? prisma.cfSectionNote.findUnique({ where: { userId_sectionId: { userId, sectionId: cur.id } }, select: { note: true } }) : null,
+    readWorkAudio(work.slug).catch(() => null),
   ])
   const am = amharic.get(cur.position)
 
@@ -112,6 +122,14 @@ export async function getBookReading(slug: string, userId: number | undefined, r
     },
     note: note?.note ?? "",
     signedIn: !!userId,
+    audio: audio && audio.tracks.length
+      ? {
+          readers: audio.readers,
+          librivoxUrl: audio.librivoxUrl,
+          tracks: audio.tracks.map(t => ({ number: t.number, title: t.title, url: trackUrl(t), seconds: t.seconds })),
+          current: trackFor(audio, cur.position)?.number ?? null,
+        }
+      : null,
   }
 }
 
