@@ -16,7 +16,7 @@ export default function FeedbackWidget() {
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
 
   // Allow linking straight to the feedback form (e.g. from the newsletter):
   // /?feedback=1 opens the widget on arrival. Read from location rather than
@@ -44,7 +44,13 @@ export default function FeedbackWidget() {
       await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, name, email, phone }),
+        // Where it was sent from, so the message can be understood without asking.
+        body: JSON.stringify({
+          message, name, email, phone,
+          pageUrl: window.location.pathname + window.location.search,
+          pageTitle: document.title,
+          locale,
+        }),
       })
       setDone(true)
       setTimeout(() => {

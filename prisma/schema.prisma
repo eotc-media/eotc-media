@@ -59,6 +59,7 @@ model User {
   cfNotes            CfSectionNote[]
 
   @@map("users")
+  feedbacks          ContactUs[]
 }
 
 model Account {
@@ -131,8 +132,18 @@ model ContactUs {
   email     String?
   phone     String?
   message   String   @db.Text
+  /// Where it was sent from: the page's path and title.
+  pageUrl   String?  @map("page_url")
+  pageTitle String?  @map("page_title")
+  /// The member who sent it, when signed in.
+  userId    Int?     @map("user_id")
+  locale    String?
+  /// A short description of the device and browser.
+  device    String?
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@map("contact_us")
 }

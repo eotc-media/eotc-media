@@ -17,10 +17,16 @@ interface Props {
   searchParams: Promise<{ ch?: string }>
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const slug = decodeURIComponent((await params).slug)
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ slug: raw }, { ch }] = await Promise.all([params, searchParams])
+  const slug = decodeURIComponent(raw)
+  // The book and chapter in the title: clearer tabs, and feedback sent from
+  // here says what it is about.
+  const book = await prisma.cbBook.findUnique({ where: { slug }, select: { name: true } })
+  const name = book?.name.replace(/\s+/g, " ").trim()
+  const chapter = Number(ch) > 0 ? ` · Chapter ${Number(ch)}` : ""
   return {
-    title: "Read online — EOTC Media",
+    title: name ? `${name}${chapter} — Read online` : "Read online",
     alternates: { canonical: `/books/${encodeURIComponent(slug)}/read` },
   }
 }
