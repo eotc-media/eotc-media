@@ -85,6 +85,25 @@ WORKS = [
         # The Argument begins with the volume's title page: drop up to its heading.
         "drop_until": r"^The Argument\.$",
     },
+    # Eusebius of Caesarea (Nicene and Post-Nicene Fathers, Second Series)
+    {
+        # The Church History, Books I–X, with the Martyrs of Palestine after
+        # Book VIII as in the edition (and in its LibriVox recording). Each
+        # chapter is titled "Book II · Chapter 5. …", a book's opening
+        # "Introduction" keeps that name.
+        "slug": "eusebius-church-history", "vol": "npnf201", "mode": "numbered",
+        "ids": ["iii.vi", "iii.vii", "iii.viii", "iii.ix", "iii.x", "iii.xi", "iii.xii", "iii.xiii", "iii.xiv", "iii.xv", "iii.xvi"],
+        "group_titles": {
+            "iii.vi": "Book I", "iii.vii": "Book II", "iii.viii": "Book III", "iii.ix": "Book IV", "iii.x": "Book V",
+            "iii.xi": "Book VI", "iii.xii": "Book VII", "iii.xiii": "Book VIII", "iii.xiv": "Martyrs of Palestine",
+            "iii.xv": "Book IX", "iii.xvi": "Book X",
+        },
+        # Headings printed again at the top of chapters (the title has them).
+        "drop_lead": [
+            r"^The Church History of Eusebius\.$", r"^—+$", r"^Book [IVX]+\.$", r"^Introduction\.$",
+            r"^Martyrs of Palestine\.$", r"^Chapter [IVXLC]+\.\s*(—.*)?$",
+        ],
+    },
 ]
 
 
@@ -133,6 +152,8 @@ def extract(work, roots):
     for div_id in work["ids"]:
         parent = ids[div_id]
         prefix = work.get("letter_titles", {}).get(div_id)
+        group = work.get("group_titles", {}).get(div_id)
+        number = 0
         for ch in (c for c in parent if is_div(c)):
             title = clean_title(ch.get("title", ""))
             if ch.get("id") in work.get("skip_ids", []) or title in work.get("skip_titles", []):
@@ -155,6 +176,15 @@ def extract(work, roots):
                         if p:
                             current["paragraphs"].append(p)
                 continue
+            if work["mode"] == "numbered":
+                # Chapters counted within their book; an opening introduction
+                # is not numbered.
+                if title.rstrip(".").lower() == "introduction":
+                    title = f"{group} · Introduction"
+                else:
+                    number += 1
+                    name = re.sub(r"^Chapter [IVXLC]+\.?\s*", "", title)
+                    title = f"{group} · Chapter {number}" + (f". {name}" if name else "")
             paras = paragraphs(ch)
             until = work.get("drop_until")
             if until:

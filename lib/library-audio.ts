@@ -71,10 +71,35 @@ async function libriVoxBook(id: number): Promise<LibriVoxBook> {
   return book
 }
 
-/** "Part 1 (ch. 1-19)" → 1–19; "Chapter 5" → 5–5. */
+/** "Part 1 (ch. 1-19)" → 1–19; "Chapters 1 to 13" → 1–13; "Chapter 5" → 5–5. */
 function chapterRange(title: string): [number, number] | null {
-  const m = title.match(/\b(?:ch(?:apters?|s)?\.?)\s*(\d+)\s*(?:[-–]\s*(\d+))?/i)
+  const m = title.match(/\b(?:ch(?:apters?|s)?\.?)\s*(\d+)\s*(?:(?:[-–]|to)\s*(\d+))?/i)
   return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null
+}
+
+export interface SectionRef { position: number; title: string }
+
+/**
+ * For a work in books ("Book II · Chapter 5. …"): a track named
+ * "Book II, Part 1 (Intro-ch. 9)" covers from Book II's introduction to its
+ * chapter 9, as positions in the whole work. "ch. 4.35" counts as chapter 4.
+ */
+function groupedRange(title: string, sections: SectionRef[]): [number, number] | null {
+  const m = title.match(/^(.*?),\s*Part\s+\d+\s*\((.*)\)\s*$/i)
+  if (!m) return null
+  const group = m[1].trim()
+  const inGroup = sections.filter(s => s.title.startsWith(`${group} · `))
+  if (!inGroup.length) return null
+  const spec = m[2].trim()
+  const r = spec.match(/^(?:(intro(?:duction)?)|ch\.?\s*(\d+)(?:\.\d+)?)\s*(?:[-–]\s*(?:ch\.?\s*)?(\d+)(?:\.\d+)?)?$/i)
+  if (!r) return null
+  const chapter = (n: number) => {
+    const name = `${group} · Chapter ${n}`
+    return inGroup.find(s => s.title === name || s.title.startsWith(`${name}.`))?.position
+  }
+  const from = r[1] ? inGroup.find(s => s.title === `${group} · Introduction`)?.position : chapter(Number(r[2]))
+  const to = r[3] ? chapter(Number(r[3])) : r[1] ? from : chapter(Number(r[2]))
+  return from !== undefined && to !== undefined ? [from, to] : null
 }
 
 /**
@@ -83,22 +108,26 @@ function chapterRange(title: string): [number, number] | null {
  * to the end of the work (LibriVox often names only the chapters, not the
  * letters that follow them). Nothing is downloaded.
  */
-export async function linkLibriVox(slug: string, librivoxId: number, lastChapter: number): Promise<WorkAudio> {
+export async function linkLibriVox(slug: string, librivoxId: number, sections: SectionRef[]): Promise<WorkAudio> {
+  const lastChapter = Math.max(0, ...sections.map(x => x.position))
+  const work = sections
   const book = await libriVoxBook(librivoxId)
-  const sections = [...book.sections].sort((a, b) => Number(a.section_number) - Number(b.section_number))
+  const tracks = [...book.sections].sort((a, b) => Number(a.section_number) - Number(b.section_number))
   const audio: WorkAudio = {
     librivoxId,
     librivoxUrl: book.url_librivox,
     textSource: book.url_text_source ?? null,
-    readers: [...new Set(sections.flatMap(x => (x.readers ?? []).map(r => r.display_name)))],
-    tracks: sections.map((s, i) => {
-      const range = chapterRange(s.title)
-      const isLast = i === sections.length - 1
+    readers: [...new Set(tracks.flatMap(x => (x.readers ?? []).map(r => r.display_name)))],
+    tracks: tracks.map((s, i) => {
+      const grouped = groupedRange(s.title, work)
+      const range = grouped ?? chapterRange(s.title)
+      const isLast = i === tracks.length - 1
       return {
         number: i + 1,
         title: s.title,
         from: range?.[0] ?? null,
-        to: range ? (isLast ? Math.max(range[1], lastChapter) : range[1]) : null,
+        // A plain "ch. 55-68" last part runs on to the letters after chapter 68.
+        to: range ? (isLast && !grouped ? Math.max(range[1], lastChapter) : range[1]) : null,
         seconds: Number(s.playtime) || 0,
         source: s.listen_url,
       }

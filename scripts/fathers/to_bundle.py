@@ -185,6 +185,16 @@ META = {
         position=23,  # after the 22 Ante-Nicene works, whatever the file holds
         source="Nicene and Post-Nicene Fathers, First Series, vol. 11 (1889), via the Christian Classics Ethereal Library. Public domain.",
     ),
+    # ── Eusebius of Caesarea ──────────────────────────────────────────────────
+    "eusebius-church-history": dict(
+        collection="Eusebius of Caesarea", short="Church History", short_am="የቤተ ክርስቲያን ታሪክ",
+        title="The Church History", title_am="የቤተ ክርስቲያን ታሪክ",
+        author="Eusebius of Caesarea", author_am="አውሳብዮስ ዘቂሳርያ",
+        description="The first history of the Church, from the apostles to Constantine: the bishops of the great sees, the writers and heretics, and the martyrs of the persecutions, with the Martyrs of Palestine. Ten books.",
+        description_am="ከሐዋርያት እስከ ቈስጠንጢኖስ ዘመን የተጻፈ የመጀመሪያው የቤተ ክርስቲያን ታሪክ፤ የታላላቅ መንበሮች ጳጳሳት፣ ጸሐፍትና መናፍቃን፣ በስደት ዘመን የሞቱ ሰማዕታት፣ ከፍልስጥኤም ሰማዕታት ጋር። ዐሥር መጻሕፍት።",
+        position=24,
+        source="Nicene and Post-Nicene Fathers, Second Series, vol. 1 (1890), translated by Arthur Cushman McGiffert, via the Christian Classics Ethereal Library. Public domain.",
+    ),
 }
 
 SOURCE = "Ante-Nicene Fathers (1885–1887), via the Christian Classics Ethereal Library. Public domain."
@@ -211,6 +221,7 @@ BOOK_LINKS = [
     (224, "Book IV", "irenaeus-against-heresies-4", None), (225, "Book V", "irenaeus-against-heresies-5", None),
     # Books entries added after the work: no id yet, so found by exact title.
     (None, "Homilies on Romans", "chrysostom-romans", None),
+    (None, "The Church History of Eusebius", "eusebius-church-history", None),
 ]
 
 

@@ -12,11 +12,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   const librivoxId = Number(body?.librivoxId)
   if (!Number.isInteger(librivoxId) || librivoxId <= 0) return NextResponse.json({ error: "Enter the LibriVox id (a number)." }, { status: 400 })
 
-  const work = await prisma.cfWork.findUnique({ where: { slug }, select: { sections: { select: { position: true }, orderBy: { position: "desc" }, take: 1 } } })
+  const work = await prisma.cfWork.findUnique({ where: { slug }, select: { sections: { select: { position: true, title: true }, orderBy: { position: "asc" } } } })
   if (!work) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
   try {
-    const audio = await linkLibriVox(slug, librivoxId, work.sections[0]?.position ?? 0)
+    const audio = await linkLibriVox(slug, librivoxId, work.sections)
     return NextResponse.json({ tracks: audio.tracks.length })
   } catch (e) {
     console.error("[fathers-audio]", slug, e)
