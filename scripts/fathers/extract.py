@@ -87,6 +87,14 @@ WORKS = [
     },
     # Eusebius of Caesarea (Nicene and Post-Nicene Fathers, Second Series)
     {
+        # St Athanasius, On the Incarnation of the Word (tr. Robertson): 57
+        # sections, titled "Section 1. Introductory—…" from the editor's
+        # summary, as its LibriVox recording counts them.
+        "slug": "athanasius-incarnation", "vol": "npnf204", "ids": ["vii.ii"], "mode": "chapters",
+        "number_titles": "Section",
+        "drop_lead": [r"^On the Incarnation of the Word\.$", r"^—+$", r"^§\s*\d+\."],
+    },
+    {
         # The Church History, Books I–X, with the Martyrs of Palestine after
         # Book VIII as in the edition (and in its LibriVox recording). Each
         # chapter is titled "Book II · Chapter 5. …", a book's opening
@@ -185,6 +193,9 @@ def extract(work, roots):
                     number += 1
                     name = re.sub(r"^Chapter [IVXLC]+\.?\s*", "", title)
                     title = f"{group} · Chapter {number}" + (f". {name}" if name else "")
+            if work.get("number_titles"):
+                number += 1
+                title = f"{work['number_titles']} {number}. {title.replace('--', '—')}"
             paras = paragraphs(ch)
             until = work.get("drop_until")
             if until:

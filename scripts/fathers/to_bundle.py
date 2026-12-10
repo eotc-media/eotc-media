@@ -195,6 +195,16 @@ META = {
         position=24,
         source="Nicene and Post-Nicene Fathers, Second Series, vol. 1 (1890), translated by Arthur Cushman McGiffert, via the Christian Classics Ethereal Library. Public domain.",
     ),
+    # ── Athanasius of Alexandria ──────────────────────────────────────────────
+    "athanasius-incarnation": dict(
+        collection="Athanasius of Alexandria", short="On the Incarnation", short_am="ስለ ሥጋዌ ቃል",
+        title="On the Incarnation of the Word", title_am="ስለ ሥጋዌ ቃል",
+        author="Athanasius of Alexandria", author_am="አትናቴዎስ ዘእስክንድርያ",
+        description="Why the Word of God became man: to renew His image in mankind and to undo death by His own death and resurrection, with answers to the objections of Jews and Greeks. 57 short sections.",
+        description_am="የእግዚአብሔር ቃል ለምን ሰው ሆነ፤ በሰው ልጅ ያለውን መልኩን ለማደስና በሞቱና በትንሣኤው ሞትን ለመሻር፣ ከአይሁድና ከአሕዛብ ለሚነሡ ተቃውሞዎች ከተሰጡ መልሶች ጋር። 57 አጫጭር ክፍሎች።",
+        position=25,
+        source="Nicene and Post-Nicene Fathers, Second Series, vol. 4 (1892), translated by Archibald Robertson, via the Christian Classics Ethereal Library. Public domain.",
+    ),
 }
 
 SOURCE = "Ante-Nicene Fathers (1885–1887), via the Christian Classics Ethereal Library. Public domain."
@@ -222,6 +232,7 @@ BOOK_LINKS = [
     # Books entries added after the work: no id yet, so found by exact title.
     (None, "Homilies on Romans", "chrysostom-romans", None),
     (None, "The Church History of Eusebius", "eusebius-church-history", None),
+    (None, "On the Incarnation of the Word", "athanasius-incarnation", None),
 ]
 
 

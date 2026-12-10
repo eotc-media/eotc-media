@@ -73,7 +73,7 @@ async function libriVoxBook(id: number): Promise<LibriVoxBook> {
 
 /** "Part 1 (ch. 1-19)" → 1–19; "Chapters 1 to 13" → 1–13; "Chapter 5" → 5–5. */
 function chapterRange(title: string): [number, number] | null {
-  const m = title.match(/\b(?:ch(?:apters?|s)?\.?)\s*(\d+)\s*(?:(?:[-–]|to)\s*(\d+))?/i)
+  const m = title.match(/\b(?:ch(?:apters?|s)?\.?|sections?)\s*(\d+)\s*(?:(?:[-–]|to)\s*(\d+))?/i)
   return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null
 }
 
