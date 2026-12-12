@@ -196,6 +196,15 @@ META = {
         source="Nicene and Post-Nicene Fathers, Second Series, vol. 1 (1890), translated by Arthur Cushman McGiffert, via the Christian Classics Ethereal Library. Public domain.",
     ),
     # ── Athanasius of Alexandria ──────────────────────────────────────────────
+    "athanasius-contra-gentes": dict(
+        collection="Athanasius of Alexandria", short="Against the Heathen", short_am="በአሕዛብ ላይ",
+        title="Against the Heathen (Contra Gentes)", title_am="በአሕዛብ ላይ",
+        author="Athanasius of Alexandria", author_am="አትናቴዎስ ዘእስክንድርያ",
+        description="The first half of Athanasius' defence of the faith, before On the Incarnation: how evil and idolatry arose when the soul turned from God, why the gods of the heathen and the worship of nature are false, and how the soul and creation itself lead us back to God through His Word. 47 short sections in three parts.",
+        description_am="ከ«ስለ ሥጋዌ ቃል» በፊት የተጻፈው የአትናቴዎስ የሃይማኖት መከላከያ የመጀመሪያው ክፍል፤ ነፍስ ከእግዚአብሔር በራቀች ጊዜ ክፋትና ጣዖት አምልኮ እንዴት እንደ ተነሡ፣ የአሕዛብ አማልክትና የፍጥረት አምልኮ ለምን ሐሰት እንደ ሆኑ፣ ነፍስና ፍጥረትም በቃሉ በኩል ወደ እግዚአብሔር እንዴት እንደሚመልሱን። በሦስት ክፍሎች የተከፈሉ 47 አጫጭር ምዕራፎች።",
+        position=26,
+        source="Nicene and Post-Nicene Fathers, Second Series, vol. 4 (1892), translated by Archibald Robertson, via the Christian Classics Ethereal Library. Public domain.",
+    ),
     "athanasius-incarnation": dict(
         collection="Athanasius of Alexandria", short="On the Incarnation", short_am="ስለ ሥጋዌ ቃል",
         title="On the Incarnation of the Word", title_am="ስለ ሥጋዌ ቃል",
@@ -233,6 +242,7 @@ BOOK_LINKS = [
     (None, "Homilies on Romans", "chrysostom-romans", None),
     (None, "The Church History of Eusebius", "eusebius-church-history", None),
     (None, "On the Incarnation of the Word", "athanasius-incarnation", None),
+    (None, "Against the Heathen (Contra Gentes)", "athanasius-contra-gentes", None),
 ]
 
 

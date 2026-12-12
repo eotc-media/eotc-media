@@ -87,6 +87,15 @@ WORKS = [
     },
     # Eusebius of Caesarea (Nicene and Post-Nicene Fathers, Second Series)
     {
+        # St Athanasius, Against the Heathen (Contra Gentes, tr. Robertson):
+        # 47 sections in three parts, numbered straight through as in the
+        # edition and its LibriVox recording.
+        "slug": "athanasius-contra-gentes", "vol": "npnf204", "ids": ["vi.ii.i", "vi.ii.ii", "vi.ii.iii"],
+        "mode": "chapters", "number_titles": "Section", "continue_numbers": True,
+        "letter_titles": {"vi.ii.i": "Part I", "vi.ii.ii": "Part II", "vi.ii.iii": "Part III"},
+        "drop_lead": [r"^Against the Heathen\.$", r"^—+$", r"^Part [IV]+\.$", r"^§\s*\d+\."],
+    },
+    {
         # St Athanasius, On the Incarnation of the Word (tr. Robertson): 57
         # sections, titled "Section 1. Introductory—…" from the editor's
         # summary, as its LibriVox recording counts them.
@@ -157,11 +166,13 @@ def extract(work, roots):
     root = roots[work["vol"]]
     ids = {e.get("id"): e for e in root.iter() if e.get("id")}
     sections = []
+    number = 0
     for div_id in work["ids"]:
         parent = ids[div_id]
         prefix = work.get("letter_titles", {}).get(div_id)
         group = work.get("group_titles", {}).get(div_id)
-        number = 0
+        if not work.get("continue_numbers"):
+            number = 0
         for ch in (c for c in parent if is_div(c)):
             title = clean_title(ch.get("title", ""))
             if ch.get("id") in work.get("skip_ids", []) or title in work.get("skip_titles", []):
@@ -195,7 +206,8 @@ def extract(work, roots):
                     title = f"{group} · Chapter {number}" + (f". {name}" if name else "")
             if work.get("number_titles"):
                 number += 1
-                title = f"{work['number_titles']} {number}. {title.replace('--', '—')}"
+                name = re.sub(r"^§\s*\d+\.\s*", "", title.replace("--", "—"))
+                title = f"{work['number_titles']} {number}. {name}"
             paras = paragraphs(ch)
             until = work.get("drop_until")
             if until:
