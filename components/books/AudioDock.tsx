@@ -12,20 +12,50 @@ import { useTr } from "@/components/home/shared"
  * follows the chapter to the part that holds it.
  *
  * Each part remembers, on this device, where the listener stopped, and picks
- * up from there when played again.
+ * up from there when played again. For a signed-in member the spot is also
+ * saved to their account, so another device picks up there too: whichever
+ * of the two was saved last wins.
  */
 
 const posKey = (url: string) => `audio-pos:${url}`
+const atKey = (url: string) => `audio-pos-at:${url}`
 
 function readPos(url: string): number {
   try { return Number(localStorage.getItem(posKey(url))) || 0 } catch { return 0 }
 }
 
-function writePos(url: string, seconds: number | null) {
+/** When this device last saved the part's spot (0: never, or before this was kept). */
+function readAt(url: string): number {
+  try { return Number(localStorage.getItem(atKey(url))) || 0 } catch { return 0 }
+}
+
+function writePos(url: string, seconds: number | null, at = Date.now()) {
   try {
     if (seconds && seconds > 5) localStorage.setItem(posKey(url), String(Math.floor(seconds)))
     else localStorage.removeItem(posKey(url))
+    localStorage.setItem(atKey(url), String(at))
   } catch {}
+}
+
+type Audio = NonNullable<BookReading["audio"]>
+
+/** Take the account's spot when it is newer than this device's. */
+function adoptAccountSpot(audio: Audio) {
+  const r = audio.resume
+  const t = r && audio.tracks.find(t => t.number === r.part)
+  if (!r || !t) return
+  const at = Date.parse(r.at)
+  if (at > readAt(t.url)) writePos(t.url, r.seconds, at)
+}
+
+/** Save the spot to the account; failures only cost the other devices. */
+function sendSpot(work: string, part: number, seconds: number) {
+  fetch("/api/fathers/audio-progress", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ work, part, seconds: Math.floor(seconds) }),
+    keepalive: true,
+  }).catch(() => {})
 }
 
 const noSubscribe = () => () => {}
@@ -34,9 +64,14 @@ const clock = (s: number) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = Math.floor(s % 60)
   return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(sec).padStart(2, "0")}`
 }
-export default function AudioDock({ audio }: { audio: NonNullable<BookReading["audio"]> }) {
+export default function AudioDock({ audio, work, signedIn }: { audio: Audio; work: string; signedIn: boolean }) {
   const { tr } = useTr()
-  const [chosen, setChosen] = useState<number | null>(null)
+  // On opening, the part last listened to on the account, if any (and its
+  // spot, when newer than this device's).
+  const [chosen, setChosen] = useState<number | null>(() => {
+    if (typeof window !== "undefined") adoptAccountSpot(audio)
+    return audio.resume && audio.tracks.some(t => t.number === audio.resume!.part) ? audio.resume.part : null
+  })
   const [playing, setPlaying] = useState(false)
   const [heldPart, setHeldPart] = useState<number | null>(null)
 
@@ -50,11 +85,26 @@ export default function AudioDock({ audio }: { audio: NonNullable<BookReading["a
   // Read on each render; pausing or ending re-renders through `playing`.
   const resumeAt = useSyncExternalStore(noSubscribe, () => readPos(track.url), () => 0)
   const lastSave = useRef(0)
+  const lastSync = useRef(0)
 
-  const save = (el: HTMLAudioElement) => {
+  // A finished part: the account moves on to the start of the next one.
+  const finished = () => {
+    writePos(track.url, null)
+    if (!signedIn) return
+    const next = audio.tracks.find(t => t.number > track.number)
+    lastSync.current = Date.now()
+    sendSpot(work, next ? next.number : track.number, 0)
+  }
+
+  const save = (el: HTMLAudioElement, toAccount: boolean) => {
     lastSave.current = Date.now()
     // Close to the end counts as finished: start over next time.
-    writePos(track.url, el.duration && el.currentTime > el.duration - 15 ? null : el.currentTime)
+    if (el.duration && el.currentTime > el.duration - 15) return finished()
+    writePos(track.url, el.currentTime)
+    if (signedIn && toAccount) {
+      lastSync.current = Date.now()
+      sendSpot(work, track.number, el.currentTime)
+    }
   }
 
   return (
@@ -84,9 +134,9 @@ export default function AudioDock({ audio }: { audio: NonNullable<BookReading["a
             const el = e.currentTarget, at = readPos(track.url)
             if (at && (!el.duration || at < el.duration - 15)) el.currentTime = at
           }}
-          onTimeUpdate={e => { if (Date.now() - lastSave.current > 5000) save(e.currentTarget) }}
-          onPause={e => { save(e.currentTarget); setPlaying(false) }}
-          onEnded={() => { writePos(track.url, null); setPlaying(false) }}
+          onTimeUpdate={e => { if (Date.now() - lastSave.current > 5000) save(e.currentTarget, Date.now() - lastSync.current > 15000) }}
+          onPause={e => { save(e.currentTarget, true); setPlaying(false) }}
+          onEnded={() => { finished(); setPlaying(false) }}
           className="h-10 min-w-0 flex-1 basis-64"
         />
         <p className="w-full text-[11px] text-slate-400 sm:w-auto">

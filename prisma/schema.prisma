@@ -56,6 +56,7 @@ model User {
   readingPlans       ReadingPlan[]
   pushSubscriptions  PushSubscription[]
   cfProgress         CfReadingProgress[]
+  cfAudioProgress    CfAudioProgress[]
   cfNotes            CfSectionNote[]
 
   @@map("users")
@@ -1464,6 +1465,7 @@ model CfWork {
   sections CfSection[]
   books    CbBook[]
   progress CfReadingProgress[]
+  audioProgress CfAudioProgress[]
 
   @@map("cf_works")
 }
@@ -1497,6 +1499,23 @@ model CfReadingProgress {
 
   @@unique([userId, workId])
   @@map("cf_reading_progress")
+}
+
+/// Where a member stopped listening to a work's recording: the part and the
+/// second, so listening picks up there on any device they sign in on.
+model CfAudioProgress {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  workId    Int      @map("work_id")
+  part      Int
+  seconds   Int
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  work CfWork @relation(fields: [workId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workId])
+  @@map("cf_audio_progress")
 }
 
 /// A member's private note on one chapter, written while reading online.

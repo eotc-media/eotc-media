@@ -31,6 +31,8 @@ export interface BookReading {
     tracks: { number: number; title: string; url: string; seconds: number }[]
     /** The track holding this chapter, if known. */
     current: number | null
+    /** Where the signed-in member last stopped listening, on any device. */
+    resume: { part: number; seconds: number; at: string } | null
   } | null
 }
 
@@ -99,11 +101,14 @@ export async function getBookReading(slug: string, userId: number | undefined, r
   const plain = (t: string) => (prefix && sections.every(s => s.title.startsWith(prefix)) ? t.slice(prefix.length) : t)
 
   const cur = sections[index - 1]
-  const [text, amharic, note, audio] = await Promise.all([
+  const [text, amharic, note, audio, listened] = await Promise.all([
     readWorkText(work.slug),
     readApprovedAmharic(work.slug),
     userId ? prisma.cfSectionNote.findUnique({ where: { userId_sectionId: { userId, sectionId: cur.id } }, select: { note: true } }) : null,
     readWorkAudio(work.slug).catch(() => null),
+    userId
+      ? prisma.cfAudioProgress.findUnique({ where: { userId_workId: { userId, workId: work.id } }, select: { part: true, seconds: true, updatedAt: true } })
+      : null,
   ])
   const am = amharic.get(cur.position)
 
@@ -128,6 +133,7 @@ export async function getBookReading(slug: string, userId: number | undefined, r
           librivoxUrl: audio.librivoxUrl,
           tracks: audio.tracks.map(t => ({ number: t.number, title: t.title, url: trackUrl(t), seconds: t.seconds })),
           current: trackFor(audio, cur.position)?.number ?? null,
+          resume: listened ? { part: listened.part, seconds: listened.seconds, at: listened.updatedAt.toISOString() } : null,
         }
       : null,
   }

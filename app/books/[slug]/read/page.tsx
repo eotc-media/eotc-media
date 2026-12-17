@@ -64,7 +64,7 @@ export default async function ReadBookPage({ params, searchParams }: Props) {
         <BookReader key={reading.current.sectionId} reading={reading} />
       </main>
       {/* Outside the chapter, so the audio plays on across chapters */}
-      {reading.audio && <AudioDock audio={reading.audio} />}
+      {reading.audio && <AudioDock audio={reading.audio} work={reading.work.slug} signedIn={reading.signedIn} />}
     </div>
   )
 }
