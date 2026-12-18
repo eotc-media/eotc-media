@@ -15,7 +15,12 @@ interface Role {
 
 interface LiturgicalText {
   id: number
+  // The entry's own id (its placement): one text can stand twice in a
+  // section, so this, not the text's id, tells two cards apart.
+  entryId: number
   orderIndex: number
+  // "melody" for a sung entry, "reading" for one that is read aloud.
+  kind: string
   textGeez: string
   textAmharic: string
   textEnglishTransliteration: string
@@ -535,7 +540,7 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
             <div className="flex flex-col gap-4">
               {activeSection.texts.map((text) => {
                 const audioPath = getAudioForText(text)
-                const audioKey = audioPath ? `${text.id}-${audioPath}` : null
+                const audioKey = audioPath ? `${text.entryId}-${audioPath}` : null
                 // A text with no recording has a null key, and nothing is
                 // playing, so comparing the two matched null to null and every
                 // silent card rendered as though it were playing — which is
@@ -544,6 +549,7 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
                 const roleName = getRoleName(text.role)
                 const monogram = ROLE_MONOGRAM[text.role.roleKey] ?? DEFAULT_MONOGRAM
                 const showGeez = languageVisibility.geez && !!text.textGeez
+                const isReading = text.kind === "reading"
 
                 // Everything after the Ge'ez shares one presentation, the way a
                 // quiz card's choices do.
@@ -555,7 +561,7 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
 
                 return (
                   <article
-                    key={text.id}
+                    key={text.entryId}
                     className={`bg-white border rounded-xl transition-colors ${
                       isPlaying ? "border-slate-400" : "border-slate-200"
                     }`}
@@ -577,12 +583,20 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
                         {roleName}
                       </span>
 
+                      {/* Read aloud rather than sung: most readings have no
+                          Ge'ez and no recording, and the label says why. */}
+                      {isReading && (
+                        <span className="flex-shrink-0 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700">
+                          {t("liturgy_reading")}
+                        </span>
+                      )}
+
                       <div className="flex items-center gap-1.5 flex-shrink-0">
                         {/* Always present, so the bar does not change shape
                             between a text that has a recording and one that is
                             still waiting for one. */}
                         <button
-                          onClick={() => audioPath && playAudio(audioPath, text.id)}
+                          onClick={() => audioPath && playAudio(audioPath, text.entryId)}
                           disabled={!audioPath}
                           aria-label={
                             !audioPath ? t("liturgy_no_audio") : isPlaying ? "Pause" : "Play"
@@ -600,23 +614,23 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
                         </button>
 
                         {text.remark && (
-                          <div className="relative" ref={openNoteId === text.id ? noteRef : undefined}>
+                          <div className="relative" ref={openNoteId === text.entryId ? noteRef : undefined}>
                             <button
-                              onClick={() => setOpenNoteId((id) => (id === text.id ? null : text.id))}
+                              onClick={() => setOpenNoteId((id) => (id === text.entryId ? null : text.entryId))}
                               aria-label={t("liturgy_directions")}
                               title={t("liturgy_directions")}
                               // Amber, not the slate of the play button beside
                               // it: a note is worth noticing, and a neutral
                               // icon disappeared into the bar.
                               className={`flex items-center justify-center w-7 h-7 rounded-lg cursor-pointer transition-colors ${
-                                openNoteId === text.id
+                                openNoteId === text.entryId
                                   ? "bg-amber-500 text-white"
                                   : "text-amber-600 bg-white border border-amber-200 hover:bg-amber-50"
                               }`}
                             >
                               <StickyNote className="h-3.5 w-3.5" />
                             </button>
-                            {openNoteId === text.id && (
+                            {openNoteId === text.entryId && (
                               // w-max sizes the panel to its own text, so a
                               // three-word direction gets a three-word box;
                               // max-w then wraps anything longer and keeps it

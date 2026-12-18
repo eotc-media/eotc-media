@@ -42,6 +42,14 @@ export async function GET(
             nameEnglish: true,
           },
         },
+        placements: {
+          orderBy: [{ section: { orderIndex: "asc" } }, { position: "asc" }],
+          select: {
+            id: true,
+            position: true,
+            section: { select: { id: true, nameEnglish: true, isHidden: true } },
+          },
+        },
       },
     })
 
@@ -80,10 +88,11 @@ export async function PUT(
     }
 
     const body = await request.json()
+    // Where the text stands is changed through its placements, so the
+    // section and position are not taken here.
     const {
-      sectionId,
       roleId,
-      orderIndex,
+      kind,
       textGeez,
       textAmharic,
       textEnglishTransliteration,
@@ -102,13 +111,22 @@ export async function PUT(
       return NextResponse.json({ error: "Text not found" }, { status: 404 })
     }
 
-    if (sectionId) {
-      const section = await prisma.ltSection.findUnique({
-        where: { id: sectionId },
-      })
-      if (!section) {
-        return NextResponse.json({ error: "Section not found" }, { status: 400 })
-      }
+    if (kind !== undefined && kind !== "melody" && kind !== "reading") {
+      return NextResponse.json({ error: "kind must be melody or reading" }, { status: 400 })
+    }
+
+    // Any one language will do, but not none.
+    const after = [
+      textGeez ?? existingText.textGeez,
+      textAmharic ?? existingText.textAmharic,
+      textEnglishTransliteration ?? existingText.textEnglishTransliteration,
+      textEnglishTranslation ?? existingText.textEnglishTranslation,
+    ]
+    if (!after.some((t) => typeof t === "string" && t.trim() !== "")) {
+      return NextResponse.json(
+        { error: "Fill in the text in at least one language" },
+        { status: 400 }
+      )
     }
 
     if (roleId) {
@@ -123,9 +141,8 @@ export async function PUT(
     const text = await prisma.ltLiturgicalText.update({
       where: { id: textId },
       data: {
-        ...(sectionId !== undefined && { sectionId }),
         ...(roleId !== undefined && { roleId }),
-        ...(orderIndex !== undefined && { orderIndex }),
+        ...(kind !== undefined && { kind }),
         ...(textGeez !== undefined && { textGeez }),
         ...(textAmharic !== undefined && { textAmharic }),
         ...(textEnglishTransliteration !== undefined && { textEnglishTransliteration }),
@@ -158,7 +175,7 @@ export async function PUT(
   }
 }
 
-// DELETE: Delete liturgical text
+// DELETE: Delete a liturgical text and every place it stands
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }

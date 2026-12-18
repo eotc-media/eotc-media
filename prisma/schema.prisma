@@ -305,10 +305,14 @@ model LtSection {
   nameAmharic String   @map("name_amharic")
   nameEnglish String   @map("name_english")
   orderIndex  Int      @map("order_index")
+  // A hidden section is kept for the admin pages only and never shown to
+  // readers, such as the list of entries every anaphora shares.
+  isHidden    Boolean  @default(false) @map("is_hidden")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  texts LtLiturgicalText[]
+  texts      LtLiturgicalText[]
+  placements LtTextPlacement[]
 
   @@map("lt_sections")
 }
@@ -340,13 +344,38 @@ model LtLiturgicalText {
   audioGeezFilePath          String?  @map("audio_geez_file_path")
   audioEzilFilePath          String?  @map("audio_ezil_file_path")
   audioArarayFilePath        String?  @map("audio_araray_file_path")
+  // "melody" for a sung entry, "reading" for one that is read aloud.
+  kind                       String   @default("melody")
   createdAt                  DateTime @default(now()) @map("created_at")
   updatedAt                  DateTime @updatedAt @map("updated_at")
 
-  section LtSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  role    LtRole    @relation(fields: [roleId], references: [id])
+  // sectionId and orderIndex are where the text was first added. Where it is
+  // shown, and in what order, comes from its placements: one text can stand
+  // in several anaphoras, each at its own position.
+  section    LtSection         @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  role       LtRole            @relation(fields: [roleId], references: [id])
+  placements LtTextPlacement[]
 
   @@map("lt_liturgical_texts")
+}
+
+// One entry of a section: which text stands there, and where. Positions only
+// need to sort; a missed entry goes in between two others (170.5 between 170
+// and 171) without renumbering anything.
+model LtTextPlacement {
+  id        Int      @id @default(autoincrement())
+  sectionId Int      @map("section_id")
+  textId    Int      @map("text_id")
+  position  Float
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  section LtSection        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  text    LtLiturgicalText @relation(fields: [textId], references: [id], onDelete: Cascade)
+
+  @@unique([sectionId, position])
+  @@index([textId])
+  @@map("lt_text_placements")
 }
 
 // =====================================================

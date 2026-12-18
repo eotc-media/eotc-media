@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import { TextForm } from "@/components/admin/liturgy/forms/TextForm"
+import { TextPlacements } from "@/components/admin/liturgy/TextPlacements"
 
 export const dynamic = "force-dynamic"
 
@@ -9,11 +10,19 @@ interface EditTextPageProps {
 }
 
 async function getText(id: number) {
-  const text = await prisma.ltLiturgicalText.findUnique({
+  return prisma.ltLiturgicalText.findUnique({
     where: { id },
+    include: {
+      placements: {
+        orderBy: [{ section: { orderIndex: "asc" } }, { position: "asc" }],
+        select: {
+          id: true,
+          position: true,
+          section: { select: { id: true, nameEnglish: true, isHidden: true } },
+        },
+      },
+    },
   })
-
-  return text
 }
 
 export default async function EditTextPage({ params }: EditTextPageProps) {
@@ -24,16 +33,25 @@ export default async function EditTextPage({ params }: EditTextPageProps) {
     notFound()
   }
 
-  const text = await getText(textId)
+  const [text, sections] = await Promise.all([
+    getText(textId),
+    prisma.ltSection.findMany({
+      orderBy: { orderIndex: "asc" },
+      select: { id: true, nameEnglish: true },
+    }),
+  ])
 
   if (!text) {
     notFound()
   }
 
+  const { placements, ...initialData } = text
+
   return (
     <div>
-      <div className="mx-auto max-w-3xl">
-        <TextForm initialData={text} />
+      <div className="mx-auto max-w-3xl space-y-6">
+        <TextForm initialData={initialData} />
+        <TextPlacements textId={text.id} placements={placements} sections={sections} />
       </div>
     </div>
   )

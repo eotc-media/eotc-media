@@ -29,11 +29,12 @@ export const metadata: Metadata = {
 async function getLiturgyData() {
   const [sections, roles] = await Promise.all([
     prisma.ltSection.findMany({
+      where: { isHidden: false },
       orderBy: { orderIndex: "asc" },
       include: {
-        texts: {
-          orderBy: { orderIndex: "asc" },
-          include: { role: true },
+        placements: {
+          orderBy: { position: "asc" },
+          include: { text: { include: { role: true } } },
         },
       },
     }),
@@ -42,7 +43,19 @@ async function getLiturgyData() {
     }),
   ])
 
-  return { sections, roles }
+  // Each section's entries come from its placements, so a text shared by
+  // several anaphoras shows in each of them at its own position. The
+  // placement id is the entry's key: one text can stand twice in a section.
+  const shaped = sections.map(({ placements, ...section }) => ({
+    ...section,
+    texts: placements.map((p) => ({
+      ...p.text,
+      entryId: p.id,
+      orderIndex: p.position,
+    })),
+  }))
+
+  return { sections: shaped, roles }
 }
 
 export default async function LiturgyPage() {

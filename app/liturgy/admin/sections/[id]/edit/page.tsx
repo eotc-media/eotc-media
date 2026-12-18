@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import { SectionForm } from "@/components/admin/liturgy/forms/SectionForm"
+import { SectionCopy } from "@/components/admin/liturgy/SectionCopy"
 
 export const dynamic = "force-dynamic"
 
@@ -24,7 +25,13 @@ export default async function EditSectionPage({ params }: EditSectionPageProps) 
     notFound()
   }
 
-  const section = await getSection(sectionId)
+  const [section, sections] = await Promise.all([
+    getSection(sectionId),
+    prisma.ltSection.findMany({
+      orderBy: { orderIndex: "asc" },
+      select: { id: true, nameEnglish: true },
+    }),
+  ])
 
   if (!section) {
     notFound()
@@ -32,8 +39,9 @@ export default async function EditSectionPage({ params }: EditSectionPageProps) 
 
   return (
     <div>
-      <div className="mx-auto max-w-2xl">
+      <div className="mx-auto max-w-2xl space-y-6">
         <SectionForm initialData={section} />
+        <SectionCopy sectionId={section.id} sections={sections} />
       </div>
     </div>
   )

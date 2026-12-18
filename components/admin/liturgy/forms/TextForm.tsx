@@ -30,19 +30,32 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 
-const textSchema = z.object({
-  sectionId: z.string().min(1, "Section is required"),
-  roleId: z.string().min(1, "Role is required"),
-  orderIndex: z.number().int().min(0, "Order index must be a positive number"),
-  textGeez: z.string().min(1, "Ge'ez text is required"),
-  textAmharic: z.string().min(1, "Amharic text is required"),
-  textEnglishTransliteration: z.string().min(1, "English transliteration is required"),
-  textEnglishTranslation: z.string().min(1, "English translation is required"),
-  remark: z.string().optional(),
-  audioGeezFilePath: z.string().optional(),
-  audioEzilFilePath: z.string().optional(),
-  audioArarayFilePath: z.string().optional(),
-})
+// A reading is often in Amharic or English only, so no single language is
+// required: any one of the four will do.
+const textSchema = z
+  .object({
+    sectionId: z.string().min(1, "Section is required"),
+    roleId: z.string().min(1, "Role is required"),
+    // Where the entry goes in its section. Decimals are fine: 170.5 goes
+    // between 170 and 171. Left empty, it goes after the last entry.
+    position: z.number().min(0, "Position must be 0 or more").optional(),
+    kind: z.enum(["melody", "reading"]),
+    textGeez: z.string(),
+    textAmharic: z.string(),
+    textEnglishTransliteration: z.string(),
+    textEnglishTranslation: z.string(),
+    remark: z.string().optional(),
+    audioGeezFilePath: z.string().optional(),
+    audioEzilFilePath: z.string().optional(),
+    audioArarayFilePath: z.string().optional(),
+  })
+  .refine(
+    (v) =>
+      [v.textGeez, v.textAmharic, v.textEnglishTransliteration, v.textEnglishTranslation].some(
+        (t) => t.trim() !== ""
+      ),
+    { message: "Fill in the text in at least one language", path: ["textGeez"] }
+  )
 
 type TextFormValues = z.infer<typeof textSchema>
 
@@ -63,6 +76,7 @@ interface TextFormProps {
     sectionId: number
     roleId: number
     orderIndex: number
+    kind: string
     textGeez: string
     textAmharic: string
     textEnglishTransliteration: string
@@ -90,7 +104,8 @@ export function TextForm({ initialData, inModal, onSuccess, onCancel }: TextForm
     defaultValues: {
       sectionId: initialData?.sectionId?.toString() || "",
       roleId: initialData?.roleId?.toString() || "",
-      orderIndex: initialData?.orderIndex || 0,
+      position: undefined,
+      kind: initialData?.kind === "reading" ? "reading" : "melody",
       textGeez: initialData?.textGeez || "",
       textAmharic: initialData?.textAmharic || "",
       textEnglishTransliteration: initialData?.textEnglishTransliteration || "",
@@ -168,11 +183,12 @@ export function TextForm({ initialData, inModal, onSuccess, onCancel }: TextForm
         : "/api/liturgy/admin/texts"
       const method = isEditing ? "PUT" : "POST"
 
-      const payload = {
-        ...values,
-        sectionId: parseInt(values.sectionId),
-        roleId: parseInt(values.roleId),
-      }
+      // Editing changes the text itself; where it stands is managed in the
+      // "Appears in" panel, so the section and position go only with a new one.
+      const { sectionId, position, ...rest } = values
+      const payload = isEditing
+        ? { ...rest, roleId: parseInt(values.roleId) }
+        : { ...rest, sectionId: parseInt(sectionId), position, roleId: parseInt(values.roleId) }
 
       const response = await fetch(url, {
         method,
@@ -208,6 +224,7 @@ export function TextForm({ initialData, inModal, onSuccess, onCancel }: TextForm
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         {/* Section and Role Selection */}
         <div className="grid gap-4 md:grid-cols-2">
+              {!isEditing && (
               <FormField
                 control={form.control}
                 name="sectionId"
@@ -236,6 +253,7 @@ export function TextForm({ initialData, inModal, onSuccess, onCancel }: TextForm
                   </FormItem>
                 )}
               />
+              )}
 
               <FormField
                 control={form.control}
@@ -268,34 +286,69 @@ export function TextForm({ initialData, inModal, onSuccess, onCancel }: TextForm
               />
             </div>
 
-            <FormField
-              control={form.control}
-              name="orderIndex"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Order index</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      min="0"
-                      placeholder="0"
-                      {...field}
-                      onChange={e => field.onChange(Number(e.target.value))}
-                      disabled={isLoading}
-                      className="max-w-[200px]"
-                    />
-                  </FormControl>
-                  <FormDescription>Order within the section</FormDescription>
-                  <FormMessage />
-                </FormItem>
+            <div className="grid gap-4 md:grid-cols-2">
+              {!isEditing && (
+                <FormField
+                  control={form.control}
+                  name="position"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Position</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="After the last entry"
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(e.target.value === "" ? undefined : Number(e.target.value))
+                          }
+                          disabled={isLoading}
+                          className="max-w-[200px]"
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Order within the section. To fit an entry between 170 and 171, use 170.5.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               )}
-            />
+
+              <FormField
+                control={form.control}
+                name="kind"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Melody or reading</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoading}>
+                      <FormControl>
+                        <SelectTrigger className="max-w-[240px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="melody">Melody (ዜማ)</SelectItem>
+                        <SelectItem value="reading">Reading (ንባብ)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>Sung with a melody, or read aloud</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             <Separator />
 
             {/* Text Fields */}
             <div className="space-y-4">
               <h3 className="text-lg font-medium">Text content</h3>
+              <p className="text-sm text-muted-foreground">
+                Fill in whichever languages you have. A reading may have no Ge&apos;ez.
+              </p>
 
               <FormField
                 control={form.control}

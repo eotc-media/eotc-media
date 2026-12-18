@@ -18,18 +18,29 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
+// One row per entry: a text shared by several anaphoras has a row in each.
 interface LiturgicalText {
   id: number
+  entryId: number
   sectionId: number
   roleId: number
   orderIndex: number
-  textGeez: string
+  kind: string
+  preview: string
+  placementCount: number
   remark: string | null
   audioGeezFilePath: string | null
   audioEzilFilePath: string | null
@@ -39,6 +50,7 @@ interface LiturgicalText {
   section: {
     id: number
     nameEnglish: string
+    isHidden: boolean
   }
   role: {
     id: number
@@ -51,7 +63,9 @@ export default function TextsPage() {
   const router = useRouter()
   const [texts, setTexts] = useState<LiturgicalText[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [deleteId, setDeleteId] = useState<number | null>(null)
+  // The entry (placement) to take out of its section.
+  const [deleteEntry, setDeleteEntry] = useState<LiturgicalText | null>(null)
+  const [sectionFilter, setSectionFilter] = useState<string>("all")
   const [isDeleting, setIsDeleting] = useState(false)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
 
@@ -81,18 +95,20 @@ export default function TextsPage() {
   }, [])
 
   const handleDelete = async () => {
-    if (!deleteId) return
+    if (!deleteEntry) return
 
     setIsDeleting(true)
     try {
-      const response = await fetch(`/api/liturgy/admin/texts/${deleteId}`, {
+      const response = await fetch(`/api/liturgy/admin/placements/${deleteEntry.entryId}`, {
         method: "DELETE",
       })
 
       const data = await response.json()
 
       if (response.ok) {
-        toast.success("Text deleted successfully")
+        toast.success(
+          data.textDeleted ? "Text deleted" : "Removed from this section; it stays in the others"
+        )
         fetchTexts()
       } else {
         toast.error(data.error || "Failed to delete text")
@@ -101,9 +117,16 @@ export default function TextsPage() {
       toast.error("Failed to delete text")
     } finally {
       setIsDeleting(false)
-      setDeleteId(null)
+      setDeleteEntry(null)
     }
   }
+
+  const sectionOptions = Array.from(
+    new Map(texts.map((t) => [t.section.id, t.section])).values()
+  ).sort((a, b) => a.nameEnglish.localeCompare(b.nameEnglish))
+
+  const shown =
+    sectionFilter === "all" ? texts : texts.filter((t) => t.sectionId.toString() === sectionFilter)
 
   const truncateText = (text: string, maxLength: number = 50) => {
     if (text.length <= maxLength) return text
@@ -118,7 +141,7 @@ export default function TextsPage() {
           variant="ghost"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
         >
-          Order
+          Position
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       ),
@@ -134,6 +157,9 @@ export default function TextsPage() {
         return (
           <div className="max-w-[200px]">
             <div className="font-medium">{section.nameEnglish}</div>
+            {section.isHidden && (
+              <div className="text-xs text-muted-foreground">Hidden from readers</div>
+            )}
           </div>
         )
       },
@@ -154,13 +180,37 @@ export default function TextsPage() {
       // The Ge'ez is the original, and the line an admin recognises. The
       // preview showed the English translation, which meant finding a text
       // by reading a translation of it.
-      accessorKey: "textGeez",
+      accessorKey: "preview",
       header: "Text preview",
       cell: ({ row }) => (
         <div className="max-w-[360px] text-sm text-foreground">
-          {truncateText(row.getValue("textGeez"))}
+          {truncateText(row.getValue("preview") || "")}
         </div>
       ),
+    },
+    {
+      id: "kind",
+      header: "Kind",
+      cell: ({ row }) =>
+        row.original.kind === "reading" ? (
+          <Badge variant="outline" className="text-sky-700 border-sky-300">
+            Reading
+          </Badge>
+        ) : (
+          <span className="text-sm text-muted-foreground">Melody</span>
+        ),
+    },
+    {
+      id: "shared",
+      header: "Sections",
+      cell: ({ row }) => {
+        const n = row.original.placementCount
+        return n > 1 ? (
+          <Badge variant="outline" title="Editing the text changes it in every section">
+            In {n}
+          </Badge>
+        ) : null
+      },
     },
     {
       id: "remark",
@@ -209,11 +259,11 @@ export default function TextsPage() {
                 Edit
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => setDeleteId(text.id)}
+                onClick={() => setDeleteEntry(text)}
                 className="text-destructive"
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                Delete
+                {text.placementCount > 1 ? "Remove from this section" : "Delete"}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -238,21 +288,41 @@ export default function TextsPage() {
           </Button>
         </div>
 
+        <div className="flex items-center gap-3">
+          <Select value={sectionFilter} onValueChange={setSectionFilter}>
+            <SelectTrigger className="w-[280px]">
+              <SelectValue placeholder="All sections" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All sections</SelectItem>
+              {sectionOptions.map((s) => (
+                <SelectItem key={s.id} value={s.id.toString()}>
+                  {s.nameEnglish}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <DataTable
           columns={columns}
-          data={texts}
-          searchKey="textGeez"
+          data={shown}
+          searchKey="preview"
           searchPlaceholder="Search by text content..."
           isLoading={isLoading}
         />
       </div>
 
       <DeleteDialog
-        open={deleteId !== null}
-        onOpenChange={(open) => !open && setDeleteId(null)}
+        open={deleteEntry !== null}
+        onOpenChange={(open) => !open && setDeleteEntry(null)}
         onConfirm={handleDelete}
-        title="Delete liturgical text"
-        description="Are you sure you want to delete this text? This action cannot be undone."
+        title={deleteEntry && deleteEntry.placementCount > 1 ? "Remove from this section" : "Delete liturgical text"}
+        description={
+          deleteEntry && deleteEntry.placementCount > 1
+            ? `This takes the entry out of ${deleteEntry.section.nameEnglish} only. The text stays in its other ${deleteEntry.placementCount - 1} section(s).`
+            : "Are you sure you want to delete this text? This action cannot be undone."
+        }
         isLoading={isDeleting}
       />
 

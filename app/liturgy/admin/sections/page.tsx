@@ -30,6 +30,7 @@ interface Section {
   nameAmharic: string
   nameEnglish: string
   orderIndex: number
+  isHidden: boolean
   createdAt: string
   updatedAt: string
   _count: {
@@ -124,13 +125,19 @@ export default function SectionsPage() {
       header: "Name (Amharic)",
     },
     {
+      id: "hidden",
+      header: "Readers",
+      cell: ({ row }) =>
+        row.original.isHidden ? <Badge variant="secondary">Hidden</Badge> : null,
+    },
+    {
       accessorKey: "_count.texts",
       header: "Texts",
       cell: ({ row }) => {
         const count = row.original._count.texts
         return (
           <Badge variant={count > 0 ? "default" : "secondary"}>
-            {count} text{count !== 1 ? "s" : ""}
+            {count} entr{count !== 1 ? "ies" : "y"}
           </Badge>
         )
       },

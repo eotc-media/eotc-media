@@ -70,7 +70,7 @@ export async function PUT(
     }
 
     const body = await request.json()
-    const { nameGeez, nameAmharic, nameEnglish, orderIndex } = body
+    const { nameGeez, nameAmharic, nameEnglish, orderIndex, isHidden } = body
 
     const existingSection = await prisma.ltSection.findUnique({
       where: { id: sectionId },
@@ -87,6 +87,7 @@ export async function PUT(
         ...(nameAmharic && { nameAmharic }),
         ...(nameEnglish && { nameEnglish }),
         ...(orderIndex !== undefined && { orderIndex }),
+        ...(typeof isHidden === "boolean" && { isHidden }),
       },
     })
 
@@ -128,22 +129,42 @@ export async function DELETE(
       return NextResponse.json({ error: "Section not found" }, { status: 404 })
     }
 
-    const textsCount = await prisma.ltLiturgicalText.count({
+    const entriesCount = await prisma.ltTextPlacement.count({
       where: { sectionId },
     })
 
-    if (textsCount > 0) {
+    if (entriesCount > 0) {
       return NextResponse.json(
         {
-          error: `Cannot delete section. It has ${textsCount} text(s). Delete texts first.`,
+          error: `Cannot delete section. It has ${entriesCount} entr${entriesCount === 1 ? "y" : "ies"}. Remove them first.`,
         },
         { status: 400 }
       )
     }
 
-    await prisma.ltSection.delete({
-      where: { id: sectionId },
+    // A text first added here may still stand in other sections. Deleting the
+    // section would take such a text with it, so it is first recorded as
+    // belonging to one of the sections it stands in.
+    const homed = await prisma.ltLiturgicalText.findMany({
+      where: { sectionId },
+      select: { id: true, placements: { take: 1, orderBy: { id: "asc" }, select: { sectionId: true } } },
     })
+    if (homed.some((t) => t.placements.length === 0)) {
+      return NextResponse.json(
+        { error: "Cannot delete section. Some of its texts are not placed anywhere else yet." },
+        { status: 400 }
+      )
+    }
+
+    await prisma.$transaction([
+      ...homed.map((t) =>
+        prisma.ltLiturgicalText.update({
+          where: { id: t.id },
+          data: { sectionId: t.placements[0].sectionId },
+        })
+      ),
+      prisma.ltSection.delete({ where: { id: sectionId } }),
+    ])
 
     return NextResponse.json({ success: true })
   } catch (error) {

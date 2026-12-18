@@ -6,6 +6,7 @@ export interface LtSection {
   nameAmharic: string
   nameEnglish: string
   orderIndex: number
+  isHidden: boolean
   createdAt: Date
   updatedAt: Date
 }
@@ -33,10 +34,25 @@ export interface LtLiturgicalText {
   audioGeezFilePath: string | null
   audioEzilFilePath: string | null
   audioArarayFilePath: string | null
+  kind: 'melody' | 'reading'
   createdAt: Date
   updatedAt: Date
   section?: LtSection
   role?: LtRole
+  placements?: LtTextPlacement[]
+}
+
+// Where a text stands: one section, one position. A text shared by several
+// anaphoras has one placement in each.
+export interface LtTextPlacement {
+  id: number
+  sectionId: number
+  textId: number
+  position: number
+  createdAt: Date
+  updatedAt: Date
+  section?: LtSection
+  text?: LtLiturgicalText
 }
 
 export type LiturgyLanguage = 'geez' | 'amharic' | 'english' | 'english-transliteration'

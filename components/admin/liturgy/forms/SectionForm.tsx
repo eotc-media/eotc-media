@@ -18,6 +18,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 const sectionSchema = z.object({
@@ -25,6 +26,7 @@ const sectionSchema = z.object({
   nameAmharic: z.string().min(1, "Amharic name is required"),
   nameEnglish: z.string().min(1, "English name is required"),
   orderIndex: z.number().int().min(0, "Order index must be a positive number"),
+  isHidden: z.boolean(),
 })
 
 type SectionFormValues = z.infer<typeof sectionSchema>
@@ -36,6 +38,7 @@ interface SectionFormProps {
     nameAmharic: string
     nameEnglish: string
     orderIndex: number
+    isHidden?: boolean
   }
   inModal?: boolean
   onSuccess?: () => void
@@ -54,6 +57,7 @@ export function SectionForm({ initialData, inModal, onSuccess, onCancel }: Secti
       nameAmharic: initialData?.nameAmharic || "",
       nameEnglish: initialData?.nameEnglish || "",
       orderIndex: initialData?.orderIndex || 0,
+      isHidden: initialData?.isHidden ?? false,
     },
   })
 
@@ -172,6 +176,29 @@ export function SectionForm({ initialData, inModal, onSuccess, onCancel }: Secti
                 Display order (lower numbers appear first)
               </FormDescription>
               <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="isHidden"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-start gap-3 space-y-0">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={(v) => field.onChange(v === true)}
+                  disabled={isLoading}
+                />
+              </FormControl>
+              <div className="space-y-1 leading-none">
+                <FormLabel>Hidden from readers</FormLabel>
+                <FormDescription>
+                  Kept for the admin pages only, such as an anaphora still being checked or the
+                  list of entries all anaphoras share.
+                </FormDescription>
+              </div>
             </FormItem>
           )}
         />

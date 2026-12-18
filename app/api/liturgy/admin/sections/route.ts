@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
         orderBy: { [sortBy]: sortOrder },
         include: {
           _count: {
-            select: { texts: true },
+            select: { placements: true },
           },
         },
       }),
@@ -51,7 +51,12 @@ export async function GET(request: NextRequest) {
     ])
 
     return NextResponse.json({
-      sections,
+      // The count keeps its old name for the pages that read it; it is now of
+      // the section's entries, shared ones included.
+      sections: sections.map(({ _count, ...section }) => ({
+        ...section,
+        _count: { texts: _count.placements },
+      })),
       total,
       page,
       limit,
@@ -77,7 +82,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { nameGeez, nameAmharic, nameEnglish, orderIndex } = body
+    const { nameGeez, nameAmharic, nameEnglish, orderIndex, isHidden } = body
 
     // Validation
     if (!nameGeez || !nameAmharic || !nameEnglish) {
@@ -93,6 +98,7 @@ export async function POST(request: NextRequest) {
         nameAmharic,
         nameEnglish,
         orderIndex: orderIndex || 0,
+        isHidden: isHidden === true,
       },
     })
 
