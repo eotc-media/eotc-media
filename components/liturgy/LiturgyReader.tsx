@@ -609,11 +609,6 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
                         <span className="flex-shrink-0 rounded-md border border-sky-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-sky-700">
                           {t("liturgy_reading")}
                         </span>
-                        {parts.length > 1 && (
-                          <span className="flex-shrink-0 text-[11px] text-slate-400">
-                            {parts.length} {t("liturgy_parts")}
-                          </span>
-                        )}
                         <span className="flex-1" />
                         <ChevronDown
                           className={`h-4 w-4 flex-shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
@@ -635,7 +630,7 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
                               {lines.map((line) => (
                                 <p
                                   key={line.key}
-                                  className={`leading-relaxed ${line.strong ? "font-medium text-slate-800" : "text-slate-600"} [&+p]:mt-1.5`}
+                                  className={`whitespace-pre-line leading-relaxed ${line.strong ? "font-medium text-slate-800" : "text-slate-600"} [&+p]:mt-1.5`}
                                   style={{ fontSize: readingSize }}
                                   dir="auto"
                                 >
