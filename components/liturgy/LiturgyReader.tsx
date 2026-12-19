@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useRef, useMemo, useEffect } from "react"
-import { Play, Pause, BookOpenText, Check, Search, StickyNote } from "lucide-react"
+import { Play, Pause, BookOpenText, Check, Search, StickyNote, ChevronDown } from "lucide-react"
 import { useLocale } from "@/lib/i18n/LocaleContext"
 
 // ── Types ──────────────────────────────────────────────
@@ -104,7 +104,30 @@ function monogramFor(name: string): string {
     : trimmed.slice(0, 2)
 }
 
-function RoleAvatar({ roleKey, roleName, tint }: { roleKey: string; roleName: string; tint: string }) {
+type ReaderItem =
+  | { type: "melody"; text: LiturgicalText }
+  | { type: "reading"; parts: LiturgicalText[] }
+
+// Consecutive readings by the same speaker read as one prayer, so they share
+// one panel; everything else keeps its own card.
+function groupEntries(texts: LiturgicalText[]): ReaderItem[] {
+  const items: ReaderItem[] = []
+  for (const text of texts) {
+    const last = items[items.length - 1]
+    if (text.kind === "reading") {
+      if (last && last.type === "reading" && last.parts[0].role.id === text.role.id) {
+        last.parts.push(text)
+      } else {
+        items.push({ type: "reading", parts: [text] })
+      }
+    } else {
+      items.push({ type: "melody", text })
+    }
+  }
+  return items
+}
+
+function RoleAvatar({ roleKey, roleName, tint, small = false }: { roleKey: string; roleName: string; tint: string; small?: boolean }) {
   const src = ROLE_IMAGE[roleKey]
   const [loaded, setLoaded] = useState(false)
 
@@ -125,7 +148,7 @@ function RoleAvatar({ roleKey, roleName, tint }: { roleKey: string; roleName: st
     <span
       title={roleName}
       aria-label={roleName}
-      className={`w-11 h-11 rounded-full flex items-center justify-center text-[13px] font-bold flex-shrink-0 overflow-hidden ${
+      className={`${small ? "w-7 h-7 text-[10px]" : "w-11 h-11 text-[13px]"} rounded-full flex items-center justify-center font-bold flex-shrink-0 overflow-hidden ${
         loaded ? "bg-slate-100" : tint
       }`}
     >
@@ -182,6 +205,8 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
   // Notes belong to one text, so they are opened from that card's own icon
   // rather than switched on for the whole page.
   const [openNoteId, setOpenNoteId] = useState<number | null>(null)
+  // Reading blocks the reader has opened, by the entry id of their first part.
+  const [openReadings, setOpenReadings] = useState<Set<number>>(new Set())
   const [fontSizeIdx, setFontSizeIdx] = useState(1)
   const [query, setQuery] = useState("")
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -538,7 +563,104 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
         <main className="min-w-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
           {activeSection && activeSection.texts.length > 0 ? (
             <div className="flex flex-col gap-4">
-              {activeSection.texts.map((text) => {
+              {groupEntries(activeSection.texts).map((item) => {
+                if (item.type === "reading") {
+                  const parts = item.parts
+                  const first = parts[0]
+                  const roleName = getRoleName(first.role)
+                  const monogram = ROLE_MONOGRAM[first.role.roleKey] ?? DEFAULT_MONOGRAM
+                  const open = openReadings.has(first.entryId)
+                  const readingSize = Math.max(13, fontSize - 2)
+                  const toggle = () =>
+                    setOpenReadings((prev) => {
+                      const next = new Set(prev)
+                      if (next.has(first.entryId)) next.delete(first.entryId)
+                      else next.add(first.entryId)
+                      return next
+                    })
+                  const shown = parts
+                    .map((part) => ({
+                      part,
+                      lines: [
+                        { key: "geez", text: languageVisibility.geez ? part.textGeez : "", strong: true },
+                        { key: "amharic", text: languageVisibility.amharic ? part.textAmharic : "", strong: false },
+                        { key: "transliteration", text: languageVisibility.transliteration ? part.textEnglishTransliteration : "", strong: false },
+                        { key: "translation", text: languageVisibility.translation ? part.textEnglishTranslation : "", strong: false },
+                      ].filter((l) => l.text),
+                    }))
+                    .filter((p) => p.lines.length > 0 || p.part.remark)
+
+                  // A read prayer, not a sung line: one quiet panel for the
+                  // whole run of parts that one speaker reads, in smaller type,
+                  // folded to a few lines until the reader opens it.
+                  return (
+                    <section
+                      key={`r-${first.entryId}`}
+                      className="rounded-xl border border-slate-200 bg-white border-l-[3px] border-l-sky-400"
+                    >
+                      <button
+                        type="button"
+                        onClick={toggle}
+                        aria-expanded={open}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-left cursor-pointer rounded-tr-xl hover:bg-slate-50"
+                      >
+                        <RoleAvatar roleKey={first.role.roleKey} roleName={roleName} tint={monogram} small />
+                        <span className="min-w-0 truncate text-[13px] font-medium text-slate-600">{roleName}</span>
+                        <span className="flex-shrink-0 rounded-md border border-sky-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-sky-700">
+                          {t("liturgy_reading")}
+                        </span>
+                        {parts.length > 1 && (
+                          <span className="flex-shrink-0 text-[11px] text-slate-400">
+                            {parts.length} {t("liturgy_parts")}
+                          </span>
+                        )}
+                        <span className="flex-1" />
+                        <ChevronDown
+                          className={`h-4 w-4 flex-shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
+                        />
+                      </button>
+
+                      <div className="relative px-4 pb-3">
+                        <div
+                          className={open ? "max-h-[28rem] overflow-y-auto pr-1" : "max-h-[6.5rem] overflow-hidden"}
+                          style={{ scrollbarWidth: "thin" }}
+                        >
+                          {shown.map(({ part, lines }, i) => (
+                            <div key={part.entryId} className={i > 0 ? "mt-3 pt-3 border-t border-slate-100" : ""}>
+                              {part.remark && (
+                                <p className="mb-1 text-[12px] italic text-amber-700" dir="auto">
+                                  {part.remark}
+                                </p>
+                              )}
+                              {lines.map((line) => (
+                                <p
+                                  key={line.key}
+                                  className={`leading-relaxed ${line.strong ? "font-medium text-slate-800" : "text-slate-600"} [&+p]:mt-1.5`}
+                                  style={{ fontSize: readingSize }}
+                                  dir="auto"
+                                >
+                                  {line.text}
+                                </p>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                        {!open && (
+                          <div className="pointer-events-none absolute inset-x-0 bottom-9 h-10 bg-gradient-to-t from-white to-transparent" />
+                        )}
+                        <button
+                          type="button"
+                          onClick={toggle}
+                          className="mt-2 text-[12px] font-medium text-sky-700 hover:text-sky-900 cursor-pointer"
+                        >
+                          {open ? t("liturgy_show_less") : t("liturgy_read_all")}
+                        </button>
+                      </div>
+                    </section>
+                  )
+                }
+
+                const text = item.text
                 const audioPath = getAudioForText(text)
                 const audioKey = audioPath ? `${text.entryId}-${audioPath}` : null
                 // A text with no recording has a null key, and nothing is
@@ -549,7 +671,6 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
                 const roleName = getRoleName(text.role)
                 const monogram = ROLE_MONOGRAM[text.role.roleKey] ?? DEFAULT_MONOGRAM
                 const showGeez = languageVisibility.geez && !!text.textGeez
-                const isReading = text.kind === "reading"
 
                 // Everything after the Ge'ez shares one presentation, the way a
                 // quiz card's choices do.
@@ -583,13 +704,6 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
                         {roleName}
                       </span>
 
-                      {/* Read aloud rather than sung: most readings have no
-                          Ge'ez and no recording, and the label says why. */}
-                      {isReading && (
-                        <span className="flex-shrink-0 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700">
-                          {t("liturgy_reading")}
-                        </span>
-                      )}
 
                       <div className="flex items-center gap-1.5 flex-shrink-0">
                         {/* Always present, so the bar does not change shape
