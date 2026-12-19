@@ -276,7 +276,7 @@ export const translations = {
     hymn_select_category:    "ምድብ ይምረጡ",
     hymn_select_singer:      "ዘማሪ ይምረጡ",
     hymn_select_subcategory: "ንዑስ ምድብ ይምረጡ",
-    hymn_by_singer:          "የዘማሪው ሌሎች መዝሙራት",
+    hymn_by_singer:          "በዘማሪው",
 
     // ── Sermons sidebar ─────────────────────────
     sermon_select_language:    "ቋንቋ ይምረጡ",
