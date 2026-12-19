@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState, useSyncExternalStore } from "react"
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Headphones } from "lucide-react"
 import type { BookReading } from "@/lib/books-reader"
 import { useTr } from "@/components/home/shared"
@@ -15,6 +15,9 @@ import { useTr } from "@/components/home/shared"
  * up from there when played again. For a signed-in member the spot is also
  * saved to their account, so another device picks up there too: whichever
  * of the two was saved last wins.
+ *
+ * When a part plays to its end, the next part starts by itself, from its
+ * beginning; after the last part it stops.
  */
 
 const posKey = (url: string) => `audio-pos:${url}`
@@ -86,6 +89,22 @@ export default function AudioDock({ audio, work, signedIn }: { audio: Audio; wor
   const resumeAt = useSyncExternalStore(noSubscribe, () => readPos(track.url), () => 0)
   const lastSave = useRef(0)
   const lastSync = useRef(0)
+  const player = useRef<HTMLAudioElement>(null)
+
+  // The player is replaced when the part changes (a fresh player for the new
+  // part), except when a finished part hands over to the next: then the same
+  // player loads the next part and plays on, which phones allow without a
+  // new tap, also with the screen locked.
+  const advancing = useRef(false)
+  const [shown, setShown] = useState({ url: track.url, key: 0 })
+  if (shown.url !== track.url) {
+    setShown({ url: track.url, key: advancing.current ? shown.key : shown.key + 1 })
+  }
+  useLayoutEffect(() => {
+    if (!advancing.current) return
+    advancing.current = false
+    player.current?.play().catch(() => setPlaying(false))
+  }, [shown.url])
 
   // A finished part: the account moves on to the start of the next one.
   const finished = () => {
@@ -123,9 +142,10 @@ export default function AudioDock({ audio, work, signedIn }: { audio: Audio; wor
         ) : (
           <span className="text-sm font-medium text-slate-700">{tr("ያዳምጡ", "Listen")}</span>
         )}
-        {/* key: a new part loads a fresh player; the same part keeps playing */}
+        {/* key: a new part loads a fresh player (but see `advancing`); the same part keeps playing */}
         <audio
-          key={track.url}
+          key={shown.key}
+          ref={player}
           controls
           preload="none"
           src={track.url}
@@ -135,8 +155,20 @@ export default function AudioDock({ audio, work, signedIn }: { audio: Audio; wor
             if (at && (!el.duration || at < el.duration - 15)) el.currentTime = at
           }}
           onTimeUpdate={e => { if (Date.now() - lastSave.current > 5000) save(e.currentTarget, Date.now() - lastSync.current > 15000) }}
-          onPause={e => { save(e.currentTarget, true); setPlaying(false) }}
-          onEnded={() => { finished(); setPlaying(false) }}
+          // At the end, "pause" comes just before "ended": leave the playing
+          // state to onEnded, so the player isn't swapped out before the next
+          // part can start.
+          onPause={e => { save(e.currentTarget, true); if (!e.currentTarget.ended) setPlaying(false) }}
+          onEnded={() => {
+            finished()
+            const next = audio.tracks.find(t => t.number > track.number)
+            if (!next) return setPlaying(false)
+            // Start the next part from its beginning, as the account now has it.
+            writePos(next.url, null)
+            advancing.current = true
+            setChosen(next.number)
+            setHeldPart(next.number)
+          }}
           className="h-10 min-w-0 flex-1 basis-64"
         />
         <p className="w-full text-[11px] text-slate-400 sm:w-auto">
