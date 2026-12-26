@@ -76,7 +76,7 @@ export default function BookReader({ reading }: { reading: BookReading }) {
         }
       >
         <div>
-          <article className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+          <article lang={amharic ? "am" : "en"} className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
             <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
             {am && (
               <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">

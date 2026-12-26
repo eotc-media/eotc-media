@@ -11,6 +11,7 @@ const getSitemapEntries = unstable_cache(
   async () =>
     Promise.all([
       prisma.hmHymn.findMany({
+        where: { approvalStatus: { name: "Accepted" } },
         select: { slug: true, updatedAt: true },
         orderBy: { clicksCount: "desc" },
         take: 20000,
@@ -34,6 +35,13 @@ const getSitemapEntries = unstable_cache(
         distinct: ["bookId", "chapter"],
         orderBy: [{ bookId: "asc" }, { chapter: "asc" }],
       }),
+      // Books read online chapter by chapter (the Church Fathers): each chapter
+      // is its own page of text.
+      prisma.cbBook.findMany({
+        where: { cfWorkId: { not: null } },
+        select: { slug: true, updatedAt: true, cfWorkId: true, cfFromSection: true, cfToSection: true },
+      }),
+      prisma.cfSection.findMany({ select: { workId: true, position: true } }),
     ]),
   ["sitemap-entries"],
   { revalidate: 86400 }
@@ -58,7 +66,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // If the DB is unreachable, let this throw: a 5xx tells crawlers "retry later"
   // and they keep the previous sitemap. Returning 200 with only the static
   // routes would instead announce that the other ~40k URLs no longer exist.
-  const [hymns, sermons, books, hymnChannels, sermonChannels, singers, preachers, bibleChapters] =
+  const [hymns, sermons, books, hymnChannels, sermonChannels, singers, preachers, bibleChapters, readableBooks, sections] =
     await getSitemapEntries()
 
   const hymnRoutes: MetadataRoute.Sitemap = hymns.map(h => ({
@@ -110,13 +118,39 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.5,
   }))
 
-  // Bible chapters for the default Amharic 1954 version — the canonical reading URLs
-  const bibleRoutes: MetadataRoute.Sitemap = bibleChapters.map(v => ({
-    url: `${SITE_URL}/bible/amharic/1954/${v.bookId}/${v.chapter}`,
-    lastModified: now,
-    changeFrequency: "yearly",
-    priority: 0.6,
-  }))
+  // Bible chapters in Amharic (1954) and Afaan Oromo. Each translation's
+  // chapter is its own page with its own canonical URL. English (KJV) is left
+  // out: the same text is on thousands of other sites.
+  const bibleRoutes: MetadataRoute.Sitemap = [
+    ...bibleChapters.map(v => ({
+      url: `${SITE_URL}/bible/amharic/1954/${v.bookId}/${v.chapter}`,
+      lastModified: now,
+      changeFrequency: "yearly" as const,
+      priority: 0.6,
+    })),
+    ...bibleChapters.map(v => ({
+      url: `${SITE_URL}/bible/oromifa/v1/${v.bookId}/${v.chapter}`,
+      lastModified: now,
+      changeFrequency: "yearly" as const,
+      priority: 0.5,
+    })),
+  ]
+
+  // Chapters of the books read online. Chapter 1 is the bare /read URL; the
+  // others carry ?ch=, matching each chapter page's canonical.
+  const sectionCount = (b: (typeof readableBooks)[number]) =>
+    sections.filter(s =>
+      s.workId === b.cfWorkId &&
+      (!b.cfFromSection || !b.cfToSection || (s.position >= b.cfFromSection && s.position <= b.cfToSection))
+    ).length
+  const readingRoutes: MetadataRoute.Sitemap = readableBooks.flatMap(b =>
+    Array.from({ length: sectionCount(b) }, (_, i) => ({
+      url: `${SITE_URL}/books/${encodeURIComponent(b.slug)}/read${i === 0 ? "" : `?ch=${i + 1}`}`,
+      lastModified: b.updatedAt,
+      changeFrequency: "yearly" as const,
+      priority: 0.6,
+    }))
+  )
 
   return [
     ...staticRoutes,
@@ -128,5 +162,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...singerRoutes,
     ...preacherRoutes,
     ...bibleRoutes,
+    ...readingRoutes,
   ]
 }

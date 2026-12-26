@@ -48,6 +48,12 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
       .catch(() => setCookie("locale", "en"))
   }, [])
 
+  // The server sends the English interface; once the visitor's language is
+  // known, say so on the page too, for screen readers and translation tools.
+  useEffect(() => {
+    document.documentElement.lang = locale
+  }, [locale])
+
   const setLocale = useCallback((loc: Locale) => {
     setLocaleState(loc)
     setCookie("locale", loc)

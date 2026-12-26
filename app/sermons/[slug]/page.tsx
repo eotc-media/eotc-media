@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation"
+import { ethiopicLang } from "@/lib/content-lang"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { auth } from "@/auth"
@@ -120,7 +121,7 @@ export default async function SermonPage({ params }: PageProps) {
               </div>
 
               <div className="mt-5 flex items-start justify-between gap-4">
-                <h1 className="text-lg font-semibold leading-snug tracking-tight text-slate-900 sm:text-xl">{sermon.title}</h1>
+                <h1 lang={ethiopicLang(sermon.title)} className="text-lg font-semibold leading-snug tracking-tight text-slate-900 sm:text-xl">{sermon.title}</h1>
                 <div className="mt-0.5 flex flex-shrink-0 items-center gap-3">
                   <ShareButton path={`/sermons/${sermon.slug}`} title={sermon.title} />
                   <SermonFavoriteButton sermonId={sermon.id} initialFavorited={isFavorited} userId={userId} />

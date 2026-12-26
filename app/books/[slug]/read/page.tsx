@@ -22,12 +22,44 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const slug = decodeURIComponent(raw)
   // The book and chapter in the title: clearer tabs, and feedback sent from
   // here says what it is about.
-  const book = await prisma.cbBook.findUnique({ where: { slug }, select: { name: true } })
+  const book = await prisma.cbBook.findUnique({
+    where: { slug },
+    select: { name: true, cfWorkId: true, cfFromSection: true, cfToSection: true },
+  })
   const name = book?.name.replace(/\s+/g, " ").trim()
-  const chapter = Number(ch) > 0 ? ` · Chapter ${Number(ch)}` : ""
+  const n = Number(ch)
+  const chapterNo = Number.isInteger(n) && n > 1 ? n : 1
+
+  // Each chapter is its own page, with its own text, so each is its own
+  // canonical URL. The first chapter is the bare /read URL, which is what a
+  // visitor arriving without ?ch= sees.
+  let chapterTitle: string | null = null
+  let chapterExists = chapterNo === 1
+  if (book?.cfWorkId) {
+    const range = book.cfFromSection && book.cfToSection ? { gte: book.cfFromSection, lte: book.cfToSection } : undefined
+    const section = await prisma.cfSection.findFirst({
+      where: { workId: book.cfWorkId, ...(range ? { position: range } : {}) },
+      orderBy: { position: "asc" },
+      skip: chapterNo - 1,
+      select: { title: true },
+    })
+    chapterTitle = section?.title.replace(/\s+/g, " ").trim() ?? null
+    chapterExists = !!section
+  }
+  // A chapter number past the end shows the first chapter, so it points there.
+  const path = `/books/${encodeURIComponent(slug)}/read${chapterNo > 1 && chapterExists ? `?ch=${chapterNo}` : ""}`
+
+  const title = name
+    ? chapterTitle && chapterTitle !== name
+      ? `${chapterTitle} — ${name} — Read online`
+      : `${name}${chapterNo > 1 ? ` · Chapter ${chapterNo}` : ""} — Read online`
+    : "Read online"
   return {
-    title: name ? `${name}${chapter} — Read online` : "Read online",
-    alternates: { canonical: `/books/${encodeURIComponent(slug)}/read` },
+    title,
+    description: name
+      ? `Read ${chapterTitle ? `"${chapterTitle}" from ` : ""}${name} online, free, on EOTC Media${chapterNo > 1 ? ` (chapter ${chapterNo})` : ""}.`
+      : undefined,
+    alternates: { canonical: path },
   }
 }
 

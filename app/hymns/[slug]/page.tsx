@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation"
+import { ethiopicLang } from "@/lib/content-lang"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { auth } from "@/auth"
@@ -159,7 +160,7 @@ export default async function HymnPage({ params }: PageProps) {
 
               {/* Title + favorite + save to list */}
               <div className="mt-4 flex items-start justify-between gap-4">
-                <h1 className="text-base font-bold text-neutral-900 leading-snug">{hymn.title}</h1>
+                <h1 lang={ethiopicLang(hymn.title)} className="text-base font-bold text-neutral-900 leading-snug">{hymn.title}</h1>
                 <div className="flex items-center gap-3 flex-shrink-0 mt-0.5">
                   <ShareButton path={`/hymns/${hymn.slug}`} title={hymn.title} />
                   <FavoriteButton

@@ -1,0 +1,21 @@
+# EOTC Media
+
+> EOTC Media (eotcmedia.com) is a free website for members of the Ethiopian Orthodox Tewahedo Church (EOTC) and the Eritrean Orthodox Tewahedo Church. It brings together the Holy Bible in Amharic, Afaan Oromo and English; Orthodox hymns (mezmur, መዝሙር) with lyrics where available; sermons (ስብከት); spiritual books, including the Church Fathers in English with Amharic translations; the Divine Liturgy (Kidase, ቅዳሴ) in Ge'ez, Amharic and English; and Bible quizzes. Most content is in Amharic (Ethiopic script), with Afaan Oromo, Tigrinya and English.
+
+Hymn and sermon pages play videos from the YouTube channels that published them; EOTC Media does not host those videos. Hymn lyrics are added by members and reviewed by administrators; some are drafted by AI from the recording and marked as such on the page. Amharic translations of the Church Fathers are made with AI and reviewed; the original text is the 1885 English translation (Ante-Nicene and Nicene and Post-Nicene Fathers).
+
+## Main sections
+
+- [Amharic Bible (1954)](https://eotcmedia.com/bible/amharic/1954/1/1): the full Amharic Bible, one page per chapter, at /bible/amharic/1954/{book}/{chapter}
+- [Afaan Oromo Bible](https://eotcmedia.com/bible/oromifa/v1/1/1): the full Bible in Afaan Oromo, at /bible/oromifa/v1/{book}/{chapter}
+- [Mezmur (hymns)](https://eotcmedia.com/hymns): over 4,000 Orthodox hymns, searchable by singer, language and category; each hymn at /hymns/{slug}
+- [Hymn channels](https://eotcmedia.com/hymns/channels): the YouTube channels whose hymns are listed; each singer (ዘማሪ) also has a page at /hymns/singer/{slug}
+- [Sermons](https://eotcmedia.com/sermons): sermons by topic and preacher; each sermon at /sermons/{slug}
+- [Spiritual books](https://eotcmedia.com/books): Orthodox books in Amharic and English, many readable online
+- [Liturgy (Kidase)](https://eotcmedia.com/liturgy): the Divine Liturgy and its anaphoras, line by line in Ge'ez, Amharic and English
+- [Bible quiz](https://eotcmedia.com/quiz): practice questions on the Bible and the Church
+
+## Optional
+
+- [Sitemap](https://eotcmedia.com/sitemap.xml): every public page
+- [Source code](https://github.com/eotc-media/eotc-media)

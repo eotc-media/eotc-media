@@ -10,6 +10,7 @@ import {
   Bold, Italic, Underline as UnderlineIcon, Strikethrough,
   List, ListOrdered, Minus, Undo2, Redo2,
 } from "lucide-react"
+import { ethiopicLang } from "@/lib/content-lang"
 import { errorMessageFrom } from "@/lib/response-error"
 
 interface LyricsPanelProps {
@@ -303,7 +304,7 @@ export default function LyricsPanel({ lyrics, lyricsSuggestion, aiLyrics, hymnId
       )}
 
       {!editing && (
-        <div className="flex-1 overflow-y-auto" style={{ maxHeight: "calc(100vh - 12rem)", scrollbarWidth: "thin" }}>
+        <div lang={ethiopicLang(lyrics ?? localSuggestion ?? localAiLyrics)} className="flex-1 overflow-y-auto" style={{ maxHeight: "calc(100vh - 12rem)", scrollbarWidth: "thin" }}>
           {lyrics ? (
             // Approved lyrics
             <div

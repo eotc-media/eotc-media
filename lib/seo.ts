@@ -9,7 +9,6 @@ export const SITE_KEYWORDS = [
   "Amharic Bible online",
   "Oromifa Bible",
   "Afaan Oromo Bible",
-  "Tigrigna Bible",
   "Ethiopian Bible",
   "Bible voice search",
   "voice based Bible search",
@@ -34,7 +33,6 @@ export const SITE_KEYWORDS = [
   "መጽሐፍ ቅዱስ በአማርኛ",
   "መጽሐፍ ቅዱስ በድምጽ ፍለጋ",
   "የኦሮምኛ መጽሐፍ ቅዱስ",
-  "የትግርኛ መጽሐፍ ቅዱስ",
   "የኢትዮጵያ ኦርቶዶክስ ተዋሕዶ ቤተ ክርስቲያን",
   "ኦርቶዶክስ ተዋሕዶ",
   "መዝሙር",
@@ -56,10 +54,10 @@ export const SITE_KEYWORDS = [
 ]
 
 export const SITE_DESCRIPTION =
-  "Read the Holy Bible in Amharic, English, Afaan Oromo and Tigrigna with voice search, " +
+  "Read the Holy Bible in Amharic, Afaan Oromo and English with voice search, " +
   "listen to Ethiopian Orthodox Tewahedo Church (EOTC) mezmurs and sermons, study spiritual books, " +
   "follow the liturgy (Kidase), and test yourself with Bible quizzes. " +
-  "መጽሐፍ ቅዱስ በአማርኛ፣ በኦሮምኛ እና በትግርኛ፣ የኦርቶዶክስ ተዋሕዶ መዝሙሮች፣ ስብከቶች፣ መንፈሳዊ መጻሕፍት፣ ቅዳሴ እና የመጽሐፍ ቅዱስ ጥያቄዎች።"
+  "መጽሐፍ ቅዱስ በአማርኛ፣ በኦሮምኛ እና በእንግሊዝኛ፣ የኦርቶዶክስ ተዋሕዶ መዝሙሮች፣ ስብከቶች፣ መንፈሳዊ መጻሕፍት፣ ቅዳሴ እና የመጽሐፍ ቅዱስ ጥያቄዎች።"
 
 /**
  * Serialize a schema.org object for a JSON-LD <script> tag.

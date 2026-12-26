@@ -5,6 +5,7 @@ import { getBooks, getBook, getChapterVerses } from "@/lib/api/bible"
 import { BibleLanguage, BibleVersion } from "@/types/models/bible"
 import Navbar from "@/components/Navbar"
 import BibleReader from "@/components/bible/BibleReader"
+import { bibleLang } from "@/lib/content-lang"
 
 interface PageProps {
   params: Promise<{
@@ -101,7 +102,7 @@ export default async function BibleChapterPage({ params, searchParams }: PagePro
     <div className="min-h-screen">
       <Navbar />
       {/* pt-16 accounts for the fixed Navbar (h-16) */}
-      <div className="pt-16">
+      <div lang={bibleLang(language)} className="pt-16">
         <BibleReader
           currentBook={currentBook}
           currentChapter={chapterNum}
