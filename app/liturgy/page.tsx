@@ -34,13 +34,7 @@ async function getLiturgyData() {
       include: {
         placements: {
           orderBy: { position: "asc" },
-          include: {
-            text: { include: { role: true } },
-            audioClips: {
-              select: { language: true, youtubeVideoId: true, startSeconds: true, endSeconds: true },
-              orderBy: { id: "asc" },
-            },
-          },
+          include: { text: { include: { role: true } } },
         },
       },
     }),
@@ -58,7 +52,6 @@ async function getLiturgyData() {
       ...p.text,
       entryId: p.id,
       orderIndex: p.position,
-      audioClips: p.audioClips,
     })),
   }))
 

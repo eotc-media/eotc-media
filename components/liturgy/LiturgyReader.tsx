@@ -29,30 +29,7 @@ interface LiturgicalText {
   audioGeezFilePath: string | null
   audioEzilFilePath: string | null
   audioArarayFilePath: string | null
-  // Recordings of this entry as slices of YouTube videos, played in YouTube's
-  // own embedded player.
-  audioClips?: AudioClip[]
   role: Role
-}
-
-interface AudioClip {
-  language: string
-  youtubeVideoId: string
-  startSeconds: number
-  endSeconds: number
-}
-
-const CLIP_LANGUAGE_LABELS: Record<string, string> = { geez: "ግዕዝ · Ge'ez", amharic: "አማርኛ · Amharic" }
-
-function clipEmbedUrl(clip: AudioClip): string {
-  const params = new URLSearchParams({
-    start: String(clip.startSeconds),
-    end: String(clip.endSeconds),
-    autoplay: "1",
-    rel: "0",
-    playsinline: "1",
-  })
-  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(clip.youtubeVideoId)}?${params}`
 }
 
 interface Section {
@@ -225,9 +202,6 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
   const roleLanguage: RoleLanguage = locale === "am" ? "amharic" : "english"
   const [globalAudioType, setGlobalAudioType] = useState<AudioType>("geez")
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null)
-  // The entry whose YouTube clip is open. Only one plays at a time, and its
-  // player shows inside that entry's card.
-  const [openClipEntryId, setOpenClipEntryId] = useState<number | null>(null)
   // Notes belong to one text, so they are opened from that card's own icon
   // rather than switched on for the whole page.
   const [openNoteId, setOpenNoteId] = useState<number | null>(null)
@@ -322,7 +296,6 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
   }, [activeSectionId])
 
   const playAudio = (path: string, textId: number) => {
-    setOpenClipEntryId(null)
     const key = `${textId}-${path}`
     if (playingAudioId === key) {
       audioRef.current?.pause()
@@ -345,7 +318,6 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
 
   const handleSectionChange = (id: number) => {
     setActiveSectionId(id)
-    setOpenClipEntryId(null)
     setPlayingAudioId(null)
     setMobileMenuOpen(false)
     if (audioRef.current) audioRef.current.pause()
@@ -690,19 +662,7 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
                 // playing, so comparing the two matched null to null and every
                 // silent card rendered as though it were playing — which is
                 // where the darker outline on all of them came from.
-                const clip = !audioPath ? (text.audioClips?.[0] ?? null) : null
-                const clipOpen = clip !== null && openClipEntryId === text.entryId
-                const isPlaying = (audioKey !== null && playingAudioId === audioKey) || clipOpen
-                const hasAudio = !!audioPath || clip !== null
-                const toggleAudio = () => {
-                  if (audioPath) {
-                    playAudio(audioPath, text.entryId)
-                  } else if (clip) {
-                    audioRef.current?.pause()
-                    setPlayingAudioId(null)
-                    setOpenClipEntryId((id) => (id === text.entryId ? null : text.entryId))
-                  }
-                }
+                const isPlaying = audioKey !== null && playingAudioId === audioKey
                 const roleName = getRoleName(text.role)
                 const monogram = ROLE_MONOGRAM[text.role.roleKey] ?? DEFAULT_MONOGRAM
                 const showGeez = languageVisibility.geez && !!text.textGeez
@@ -745,14 +705,14 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
                             between a text that has a recording and one that is
                             still waiting for one. */}
                         <button
-                          onClick={toggleAudio}
-                          disabled={!hasAudio}
+                          onClick={() => audioPath && playAudio(audioPath, text.entryId)}
+                          disabled={!audioPath}
                           aria-label={
-                            !hasAudio ? t("liturgy_no_audio") : isPlaying ? "Pause" : "Play"
+                            !audioPath ? t("liturgy_no_audio") : isPlaying ? "Pause" : "Play"
                           }
-                          title={!hasAudio ? t("liturgy_no_audio") : isPlaying ? "Pause" : "Play"}
+                          title={!audioPath ? t("liturgy_no_audio") : isPlaying ? "Pause" : "Play"}
                           className={`flex items-center justify-center w-7 h-7 rounded-lg transition-colors ${
-                            !hasAudio
+                            !audioPath
                               ? "text-slate-300 bg-white border border-slate-100 cursor-not-allowed"
                               : isPlaying
                                 ? "bg-slate-900 text-white cursor-pointer"
@@ -805,26 +765,6 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
                         )}
                       </div>
                     </div>
-
-                    {/* The entry's YouTube clip, in YouTube's own player,
-                        opened by the play button and closed by it again. */}
-                    {clipOpen && clip && (
-                      <div className="px-5 pt-3">
-                        <div className="relative w-full max-w-md aspect-video overflow-hidden rounded-lg bg-slate-900">
-                          <iframe
-                            key={`${text.entryId}-${clip.youtubeVideoId}-${clip.startSeconds}`}
-                            src={clipEmbedUrl(clip)}
-                            title={`${roleName} · ${CLIP_LANGUAGE_LABELS[clip.language] ?? clip.language}`}
-                            className="absolute inset-0 h-full w-full"
-                            allow="autoplay; encrypted-media; picture-in-picture"
-                            allowFullScreen
-                          />
-                        </div>
-                        <p className="mt-1.5 text-[11px] text-slate-400">
-                          {CLIP_LANGUAGE_LABELS[clip.language] ?? clip.language} · YouTube
-                        </p>
-                      </div>
-                    )}
 
                     {/* Body: Ge'ez first, in the weight it carried in the bar,
                         then the other layers under their hairlines. */}
