@@ -370,12 +370,34 @@ model LtTextPlacement {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  section LtSection        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  text    LtLiturgicalText @relation(fields: [textId], references: [id], onDelete: Cascade)
+  section    LtSection         @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  text       LtLiturgicalText  @relation(fields: [textId], references: [id], onDelete: Cascade)
+  audioClips LtEntryAudioClip[]
 
   @@unique([sectionId, position])
   @@index([textId])
   @@map("lt_text_placements")
+}
+
+// A recording of one entry, as a slice of a YouTube video: the reader plays it
+// in YouTube's own embedded player, from startSeconds to endSeconds. Nothing is
+// downloaded or stored here but the video id and the times. language says which
+// language it is sung in ("geez" for now), so other recordings of the same
+// entry, in Amharic or by another choir, can stand beside it later.
+model LtEntryAudioClip {
+  id             Int      @id @default(autoincrement())
+  placementId    Int      @map("placement_id")
+  language       String   @default("geez")
+  youtubeVideoId String   @map("youtube_video_id")
+  startSeconds   Int      @map("start_seconds")
+  endSeconds     Int      @map("end_seconds")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  placement LtTextPlacement @relation(fields: [placementId], references: [id], onDelete: Cascade)
+
+  @@unique([placementId, language, youtubeVideoId])
+  @@map("lt_entry_audio_clips")
 }
 
 // =====================================================
