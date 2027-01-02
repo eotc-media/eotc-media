@@ -5,6 +5,13 @@ import { MessageCircle, X, Send, Check } from "lucide-react"
 import { useLocale } from "@/lib/i18n/LocaleContext"
 import { usePathname } from "next/navigation"
 
+// Opens the widget from elsewhere, such as the feedback icon in the phone
+// header (the floating button is hidden on phones; see globals.css).
+const OPEN_EVENT = "eotc:open-feedback"
+export function openFeedback() {
+  window.dispatchEvent(new Event(OPEN_EVENT))
+}
+
 export default function FeedbackWidget() {
   const pathname = usePathname()
   const isBiblePage = pathname.startsWith("/bible")
@@ -26,6 +33,12 @@ export default function FeedbackWidget() {
     if (new URLSearchParams(window.location.search).get("feedback") === "1") {
       setOpen(true)
     }
+  }, [])
+
+  useEffect(() => {
+    const onOpen = () => setOpen(true)
+    window.addEventListener(OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(OPEN_EVENT, onOpen)
   }, [])
 
   useEffect(() => {
@@ -67,9 +80,9 @@ export default function FeedbackWidget() {
   }
 
   return (
-    <div ref={ref} className={`fixed bottom-5 right-5 z-50 flex-col items-end gap-2 ${isBiblePage ? "hidden lg:flex" : "flex"}`}>
+    <div ref={ref} data-feedback-root className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-2">
       {open && (
-        <div className="w-80 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <div data-feedback-panel className="w-80 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 bg-slate-50 border-b border-slate-100">
             <span className="text-sm font-semibold text-slate-800">{t("feedback_header")}</span>
@@ -144,8 +157,9 @@ export default function FeedbackWidget() {
 
       {/* Trigger button */}
       <button
+        data-feedback-trigger
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-full shadow-lg transition-all hover:shadow-xl"
+        className={`${isBiblePage ? "hidden lg:flex" : "flex"} items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-full shadow-lg transition-all hover:shadow-xl`}
       >
         <MessageCircle className="w-4 h-4" />
         {t("feedback_btn")}

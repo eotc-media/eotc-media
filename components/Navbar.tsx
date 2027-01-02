@@ -7,8 +7,6 @@ import { useState, useEffect, useRef } from "react"
 import { useSession, signOut } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import {
-  Menu,
-  X,
   ChevronDown,
   LogOut,
   User,
@@ -20,15 +18,17 @@ import {
   BookMarked,
   MessageSquare,
   Home,
+  MessageCircleMore,
 } from "lucide-react"
 import { useLocale } from "@/lib/i18n/LocaleContext"
+import BottomNav from "@/components/BottomNav"
+import { openFeedback } from "@/components/FeedbackWidget"
 
 export default function Navbar() {
   const { t, locale, setLocale } = useLocale()
   const pathname = usePathname()
   const router = useRouter()
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { data: session, status } = useSession()
   const user = session?.user || null
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -47,21 +47,6 @@ export default function Navbar() {
     document.addEventListener("mousedown", handleClickOutside)
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
-
-  useEffect(() => {
-    setIsMobileMenuOpen(false)
-  }, [pathname])
-
-  useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = "hidden"
-    } else {
-      document.body.style.overflow = ""
-    }
-    return () => {
-      document.body.style.overflow = ""
-    }
-  }, [isMobileMenuOpen])
 
   const isActive = (link: { href: string; activePrefix?: string }) =>
     link.href === "/" ? pathname === "/" : pathname?.startsWith(link.activePrefix ?? link.href)
@@ -87,18 +72,21 @@ export default function Navbar() {
     { href: "/quiz", label: t("nav_quiz"), icon: HelpCircle },
   ]
 
-  // Desktop shows every section directly; the mobile sheet still lists them in
-  // the two original groups.
+  // Desktop shows every section directly; phones use the bottom tab bar
+  // (BottomNav) instead.
   const allNavLinks = [...navLinks, ...moreLinks]
 
   if (status === "loading") {
     return (
+      <>
       <nav className="fixed top-0 w-full h-16 bg-white border-b border-gray-200 z-50">
         <div className="max-w-full mx-auto px-4 h-full flex items-center justify-between">
           <div className="animate-pulse h-8 w-36 bg-gray-200 rounded-lg" />
           <div className="animate-pulse h-9 w-24 bg-gray-200 rounded-lg" />
         </div>
       </nav>
+      <BottomNav />
+      </>
     )
   }
 
@@ -287,195 +275,48 @@ export default function Navbar() {
                 </Link>
               )}
 
-              {/* Mobile Menu Toggle */}
-              <button
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="lg:hidden flex items-center justify-center w-10 h-10 rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer transition-colors"
-                aria-label="Toggle menu"
-              >
-                {isMobileMenuOpen ? (
-                  <X className="h-5 w-5" />
-                ) : (
-                  <Menu className="h-5 w-5" />
-                )}
-              </button>
+              {/* Phones and tablets: feedback and account. Everything else is
+                  in the bottom tab bar. */}
+              <div className="flex items-center gap-1 lg:hidden">
+                <button
+                  type="button"
+                  onClick={openFeedback}
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-gray-600 transition-colors hover:bg-gray-100 active:bg-gray-200"
+                  aria-label={t("feedback_btn")}
+                  title={t("feedback_btn")}
+                >
+                  <MessageCircleMore className="h-[22px] w-[22px]" strokeWidth={1.8} />
+                </button>
+                <Link
+                  href={user ? "/profile" : "/auth/login"}
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-gray-600 transition-colors hover:bg-gray-100 active:bg-gray-200"
+                  aria-label={user ? t("nav_profile") : t("nav_signin")}
+                  title={user ? t("nav_profile") : t("nav_signin")}
+                >
+                  {user ? (
+                    <Image
+                      src={
+                        user.image
+                          ? `/api/main/profile/pictures/${user.image}`
+                          : "/images/placeholders/profile-default.jpg"
+                      }
+                      alt=""
+                      width={30}
+                      height={30}
+                      className="h-[30px] w-[30px] rounded-full object-cover ring-1 ring-gray-200"
+                      unoptimized
+                    />
+                  ) : (
+                    <User className="h-[22px] w-[22px]" strokeWidth={1.8} />
+                  )}
+                </Link>
+              </div>
             </div>
           </div>
         </div>
       </nav>
 
-      {/* Mobile Slide-in Menu */}
-      {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div
-            className="absolute inset-0 bg-black/20 backdrop-blur-sm"
-            onClick={() => setIsMobileMenuOpen(false)}
-          />
-          <div className="absolute top-16 right-0 w-80 max-w-[90vw] bg-white h-[calc(100vh-4rem)] shadow-xl overflow-y-auto">
-            {/* User Header */}
-            {user && (
-              <div className="p-5 bg-gray-50 border-b border-gray-200">
-                <div className="flex items-center gap-3">
-                  <Image
-                    src={
-                      user.image
-                        ? `/api/main/profile/pictures/${user.image}`
-                        : "/images/placeholders/profile-default.jpg"
-                    }
-                    alt={user.name || ""}
-                    width={44}
-                    height={44}
-                    className="rounded-full border-2 border-gray-200"
-                    unoptimized
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-gray-900 truncate">
-                      {user.name}
-                    </p>
-                    <p className="text-xs text-gray-500 truncate">{user.email}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Nav Links */}
-            <div className="py-2">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`flex items-center gap-3.5 px-5 py-3.5 text-[15px] font-medium transition-all ${
-                    isActive(link)
-                      ? "bg-blue-50 text-blue-700 border-l-4 border-blue-600"
-                      : "text-gray-700 hover:bg-gray-50 border-l-4 border-transparent"
-                  }`}
-                >
-                  <link.icon className={`h-5 w-5 ${isActive(link) ? "text-blue-500" : "text-gray-400"}`} />
-                  <span>{link.label}</span>
-                </Link>
-              ))}
-            </div>
-
-            <div className="mx-5 border-t border-gray-100" />
-
-            {/* More Links */}
-            <div className="py-2">
-              {moreLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`flex items-center gap-3.5 px-5 py-3.5 text-[15px] font-medium transition-all ${
-                    isActive(link)
-                      ? "bg-blue-50 text-blue-700 border-l-4 border-blue-600"
-                      : "text-gray-700 hover:bg-gray-50 border-l-4 border-transparent"
-                  }`}
-                >
-                  <link.icon className={`h-5 w-5 ${isActive(link) ? "text-blue-500" : "text-gray-400"}`} />
-                  <span>{link.label}</span>
-                </Link>
-              ))}
-            </div>
-
-            <div className="mx-5 border-t border-gray-100" />
-
-            {/* Account Links */}
-            {user ? (
-              <div className="py-2">
-                <Link
-                  href="/profile"
-                  className="flex items-center gap-3.5 px-5 py-3.5 text-[15px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                >
-                  <User className="h-5 w-5 text-gray-400" />
-                  Profile
-                </Link>
-                {hasMainAdmin && (
-                  <Link
-                    href="/admin"
-                    className="flex items-center gap-3.5 px-5 py-3.5 text-[15px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                  >
-                    <Settings className="h-5 w-5 text-gray-400" />
-                    Main admin
-                  </Link>
-                )}
-                {hasLiturgyAdmin && (
-                  <Link
-                    href="/liturgy/admin"
-                    className="flex items-center gap-3.5 px-5 py-3.5 text-[15px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                  >
-                    <Settings className="h-5 w-5 text-gray-400" />
-                    Liturgy admin
-                  </Link>
-                )}
-                {hasHymnAdmin && (
-                  <Link
-                    href="/hymns/admin"
-                    className="flex items-center gap-3.5 px-5 py-3.5 text-[15px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                  >
-                    <Settings className="h-5 w-5 text-gray-400" />
-                    Hymn admin
-                  </Link>
-                )}
-                {hasSermonAdmin && (
-                  <Link
-                    href="/sermons/admin"
-                    className="flex items-center gap-3.5 px-5 py-3.5 text-[15px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                  >
-                    <Settings className="h-5 w-5 text-gray-400" />
-                    Sermon admin
-                  </Link>
-                )}
-                {hasBookAdmin && (
-                  <Link
-                    href="/books/admin"
-                    className="flex items-center gap-3.5 px-5 py-3.5 text-[15px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                  >
-                    <Settings className="h-5 w-5 text-gray-400" />
-                    Book admin
-                  </Link>
-                )}
-                {hasQuizAdmin && (
-                  <Link
-                    href="/quiz/admin"
-                    className="flex items-center gap-3.5 px-5 py-3.5 text-[15px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                  >
-                    <Settings className="h-5 w-5 text-gray-400" />
-                    Quiz admin
-                  </Link>
-                )}
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center gap-3.5 px-5 py-3.5 text-[15px] font-medium text-red-600 hover:bg-red-50 w-full cursor-pointer transition-colors"
-                >
-                  <LogOut className="h-5 w-5" />
-                  Log out
-                </button>
-              </div>
-            ) : (
-              <div className="p-5">
-                <Link
-                  href="/auth/login"
-                  className="flex items-center justify-center w-full px-4 py-3 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-all shadow-sm"
-                >
-                  {t("nav_signin")}
-                </Link>
-              </div>
-            )}
-
-            {/* Mobile language switcher */}
-            <div className="px-5 pb-5 pt-1">
-              <button
-                onClick={() => setLocale(locale === "en" ? "am" : "en")}
-                className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-gray-200 text-gray-500 hover:border-gray-400 hover:text-gray-800 transition-colors cursor-pointer select-none"
-              >
-                <span className={locale === "en" ? "text-blue-600" : "text-gray-400"}>EN</span>
-                <span className="text-gray-300">|</span>
-                <span className={locale === "am" ? "text-blue-600" : "text-gray-400"}>አማ</span>
-                <span className="text-xs text-gray-400 ml-1">{locale === "en" ? "English" : "አማርኛ"}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <BottomNav />
     </>
   )
 }

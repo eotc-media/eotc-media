@@ -287,7 +287,7 @@ export default function QuizBatchClient({ categories, subCategories, languages, 
 
           {/* Submit bar */}
           {!submitted && (
-            <div className="sticky bottom-0 mt-6 bg-white border-t border-slate-200 py-4 pr-36 flex items-center justify-between gap-4">
+            <div className="sticky bottom-[var(--bottom-nav-h,0px)] mt-6 bg-white border-t border-slate-200 py-4 lg:pr-36 flex items-center justify-between gap-4">
               <button
                 onClick={handleSubmit}
                 disabled={answeredCount === 0}

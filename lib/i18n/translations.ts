@@ -22,6 +22,10 @@ export const translations = {
     nav_sermon_admin:   "Sermon admin",
     nav_book_admin:     "Book admin",
     nav_quiz_admin:     "Quiz admin",
+    nav_reading_plan:   "Reading plan",
+    nav_language:       "Language",
+    nav_account:        "Account",
+    nav_close:          "Close",
 
     // ── Hymns sidebar ───────────────────────────
     hymn_all:           "All hymns",
@@ -259,6 +263,10 @@ export const translations = {
     nav_sermon_admin:   "የስብከቶች አስተዳዳሪ",
     nav_book_admin:     "የመጻሕፍት አስተዳዳሪ",
     nav_quiz_admin:     "የጥያቄዎች አስተዳዳሪ",
+    nav_reading_plan:   "የንባብ ዕቅድ",
+    nav_language:       "ቋንቋ",
+    nav_account:        "መለያ",
+    nav_close:          "ዝጋ",
 
     // ── Hymns sidebar ───────────────────────────
     hymn_all:           "ሁሉም መዝሙራት",

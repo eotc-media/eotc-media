@@ -403,3 +403,32 @@ html body[data-scroll-locked] {
   padding-block: 0;
   gap: 0;
 }
+
+/* ── Phone bottom tab bar (components/BottomNav.tsx) ──────────────
+   On pages that show the bar, give the page room under it and expose its
+   height as --bottom-nav-h so fixed bars (Bible chapter bar, book audio,
+   quiz footer) can sit on top of it. The floating feedback button is
+   hidden there: the header has a feedback icon instead, and the form opens
+   under the header. */
+:root { --bottom-nav-h: 0px; }
+@media (width < 64rem) {
+  body:has([data-bottom-nav]) {
+    --bottom-nav-h: calc(4rem + env(safe-area-inset-bottom));
+    padding-bottom: var(--bottom-nav-h);
+  }
+  body:has([data-bottom-nav]) [data-feedback-trigger] { display: none; }
+  body:has([data-bottom-nav]) [data-feedback-root] {
+    top: 4.5rem;
+    bottom: auto;
+    left: 0.75rem;
+    right: 0.75rem;
+    align-items: stretch;
+  }
+  body:has([data-bottom-nav]) [data-feedback-panel] {
+    width: auto;
+    max-width: 28rem;
+    margin-left: auto;
+    max-height: calc(100dvh - 5.5rem - var(--bottom-nav-h));
+    overflow-y: auto;
+  }
+}
