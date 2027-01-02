@@ -169,6 +169,9 @@ export interface LibraryBook {
   minutes: number | null
   plan: { slug: string; title: string; range?: { from: number; to: number } } | null
   moreByAuthor: ShelfBook[]
+  /** The author profiles the book is linked to (cb_author_book), for links to their books. */
+  authors: { id: number; name: string }[]
+  moreCount: number
 }
 
 /** Everything the book page shows. */
@@ -178,6 +181,7 @@ export async function getLibraryBook(slug: string, userId?: number): Promise<Lib
     select: {
       id: true, slug: true, name: true, author: true, image: true, description: true, file: true,
       cfWorkId: true, cfFromSection: true, cfToSection: true, cfWork: { select: { slug: true } },
+      authors: { select: { author: { select: { id: true, name: true } } }, orderBy: { id: "asc" } },
       languages: { select: { language: { select: { name: true } } } },
       categories: { select: { category: { select: { name: true } } } },
       _count: { select: { likes: true } },
@@ -210,8 +214,16 @@ export async function getLibraryBook(slug: string, userId?: number): Promise<Lib
     }
   }
 
+  // More by the same author: through the linked author profiles where the
+  // book has them, otherwise by the typed author name.
+  const authorIds = b.authors.map(a => a.author.id)
+  const moreWhere = {
+    ...(authorIds.length ? { authors: { some: { authorId: { in: authorIds } } } } : { author: b.author }),
+    id: { not: b.id }, approvalStatus: { name: "Accepted" },
+  }
+  const moreCount = await prisma.cbBook.count({ where: moreWhere })
   const more = await prisma.cbBook.findMany({
-    where: { author: b.author, id: { not: b.id }, approvalStatus: { name: "Accepted" } },
+    where: moreWhere,
     select: { slug: true, name: true, author: true, image: true, cfWorkId: true },
     orderBy: { id: "asc" },
     take: 18,
@@ -228,5 +240,24 @@ export async function getLibraryBook(slug: string, userId?: number): Promise<Lib
     minutes: contents ? Math.max(5, Math.round(words / 180 / 5) * 5) : null,
     plan: b.cfWork ? { slug: b.cfWork.slug, title: name, ...(b.cfFromSection ? { range: { from: b.cfFromSection, to: b.cfToSection ?? b.cfFromSection } } : {}) } : null,
     moreByAuthor: more.map(m => ({ slug: m.slug, name: m.name.replace(/\s+/g, " ").trim(), author: m.author, image: m.image, online: m.cfWorkId !== null })),
+    moreCount,
+    authors: b.authors.map(a => a.author),
+  }
+}
+
+/** Every accepted book linked to one author profile, as a shelf. */
+export async function getAuthorShelf(id: number): Promise<Shelf | null> {
+  const author = await prisma.cbAuthor.findUnique({ where: { id }, select: { id: true, name: true } })
+  if (!author) return null
+  const books = await prisma.cbBook.findMany({
+    where: { authors: { some: { authorId: id } }, approvalStatus: { name: "Accepted" } },
+    select: { slug: true, name: true, author: true, image: true, cfWorkId: true },
+    orderBy: { id: "asc" },
+  })
+  const name = author.name.replace(/\s+/g, " ").trim()
+  return {
+    key: `author-${id}`, am: name, en: name, noteAm: "ደራሲ", noteEn: "Author",
+    href: `/books/author/${id}`,
+    books: books.map(b => ({ slug: b.slug, name: b.name.replace(/\s+/g, " ").trim(), author: b.author, image: b.image, online: b.cfWorkId !== null })),
   }
 }

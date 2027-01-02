@@ -51,7 +51,16 @@ export default function LibraryBookPage({ book, signedIn }: { book: LibraryBook;
 
             <div className="min-w-0 self-center">
               <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-[28px]">{book.name}</h1>
-              <p className="mt-1.5 text-[15px] text-slate-500">{book.author}</p>
+              <p className="mt-1.5 text-[15px] text-slate-500">
+                {book.authors.length > 0
+                  ? book.authors.map((a, i) => (
+                      <span key={a.id}>
+                        {i > 0 && ", "}
+                        <Link href={`${home}/author/${a.id}`} className="font-medium text-blue-700 underline-offset-4 hover:underline">{a.name}</Link>
+                      </span>
+                    ))
+                  : book.author}
+              </p>
 
               <ul className="mt-5 flex flex-wrap gap-2 text-xs font-medium text-slate-600">
                 {book.languages.length > 0 && <li className="rounded-full bg-white px-2.5 py-1 ring-1 ring-slate-200">{book.languages.join(", ")}</li>}
@@ -137,7 +146,13 @@ export default function LibraryBookPage({ book, signedIn }: { book: LibraryBook;
       {book.moreByAuthor.length > 0 && (
         <div className="mx-auto max-w-6xl py-10">
           <ShelfRow
-            shelf={{ key: "author", am: `ሌሎች መጻሕፍት በ${book.author}`, en: `More by ${book.author}`, books: book.moreByAuthor }}
+            shelf={{
+              key: "author",
+              am: `ሌሎች መጻሕፍት በ${book.authors.length === 1 ? book.authors[0].name : book.author}`,
+              en: `More by ${book.authors.length === 1 ? book.authors[0].name : book.author}`,
+              books: book.moreByAuthor,
+              ...(book.authors.length === 1 ? { href: `${home}/author/${book.authors[0].id}`, count: book.moreCount } : {}),
+            }}
             bookHref={slug => `${home}/${encodeURIComponent(slug)}`}
           />
         </div>
