@@ -695,7 +695,7 @@ export default function BibleReader({
                 onVerseClick={handleVerseClick}
               />
 
-              <div className="flex items-center justify-between mt-14 pt-6 border-t border-slate-100">
+              <div className="hidden lg:flex items-center justify-between mt-14 pt-6 border-t border-slate-100">
                 {currentChapter > 1 ? (
                   <Link
                     href={`/bible/${language}/${version}/${currentBook.id}/${currentChapter - 1}`}
