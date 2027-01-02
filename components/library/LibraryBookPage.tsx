@@ -33,9 +33,9 @@ export default function LibraryBookPage({ book, signedIn }: { book: LibraryBook;
   const pdfPage = useSavedPdfPage(book.slug)
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-white">
       {/* Header: the cover, what the book is, and the way in */}
-      <section className="border-b border-slate-200 bg-white">
+      <section className="border-b border-slate-100 bg-gradient-to-b from-[#f5f1ea] via-[#faf8f4] to-white">
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-6 sm:px-6 lg:px-10">
           <nav className="flex items-center gap-1.5 text-sm text-slate-500">
             <Link href={home} className="inline-flex items-center gap-1.5 font-medium hover:text-slate-900">
@@ -46,7 +46,7 @@ export default function LibraryBookPage({ book, signedIn }: { book: LibraryBook;
 
           <div className="mt-8 grid gap-8 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-10 lg:grid-cols-[220px_minmax(0,1fr)]">
             <div className="mx-auto w-40 sm:mx-0 sm:w-full">
-              <BookCover name={book.name} image={book.image} priority className="shadow-[0_1px_2px_rgba(15,23,42,0.08),0_20px_40px_-18px_rgba(15,23,42,0.45)]" />
+              <BookCover name={book.name} author={book.author} image={book.image} priority className="shadow-[0_2px_4px_rgba(15,23,42,0.10),0_28px_50px_-20px_rgba(15,23,42,0.55)]" />
             </div>
 
             <div className="min-w-0 self-center">
@@ -54,32 +54,32 @@ export default function LibraryBookPage({ book, signedIn }: { book: LibraryBook;
               <p className="mt-1.5 text-[15px] text-slate-500">{book.author}</p>
 
               <ul className="mt-5 flex flex-wrap gap-2 text-xs font-medium text-slate-600">
-                {book.languages.length > 0 && <li className="rounded-full bg-slate-100 px-2.5 py-1">{book.languages.join(", ")}</li>}
+                {book.languages.length > 0 && <li className="rounded-full bg-white px-2.5 py-1 ring-1 ring-slate-200">{book.languages.join(", ")}</li>}
                 {book.contents && (
-                  <li className="rounded-full bg-slate-100 px-2.5 py-1">
+                  <li className="rounded-full bg-white px-2.5 py-1 ring-1 ring-slate-200">
                     {tr(`${book.contents.length} ምዕራፎች · ~${book.minutes} ደቂቃ`, `${book.contents.length} chapters · ~${book.minutes} min`)}
                   </li>
                 )}
-                {book.contents && <li className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">{tr("በድረ ገጹ ይነበባል", "Read online")}</li>}
+                {book.contents && <li className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 ring-1 ring-emerald-100">{tr("በድረ ገጹ ይነበባል", "Read online")}</li>}
               </ul>
 
               <div className="mt-7 flex flex-wrap items-center gap-2.5">
                 {book.contents ? (
                   <>
-                    <Link href={readHref} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
+                    <Link href={readHref} className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
                       <BookOpenText className="h-4 w-4" />
                       {book.continueAt ? tr(`ቀጥል · ምዕራፍ ${book.continueAt}`, `Continue · Chapter ${book.continueAt}`) : tr("ማንበብ ይጀምሩ", "Start reading")}
                     </Link>
-                    <button onClick={() => setPlanFrom(localDateToday())} className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer">
+                    <button onClick={() => setPlanFrom(localDateToday())} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer">
                       <CalendarCheck className="h-4 w-4" /> {tr("በዕቅድ ያንብቡ", "Read with a plan")}
                     </button>
                   </>
                 ) : (
-                  <Link href={`/books/${encodeURIComponent(book.slug)}/read`} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
+                  <Link href={`/books/${encodeURIComponent(book.slug)}/read`} className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
                     <BookOpenText className="h-4 w-4" /> {pdfPage ? tr(`ቀጥል · ገጽ ${pdfPage}`, `Continue · Page ${pdfPage}`) : tr("ያንብቡ", "Read")}
                   </Link>
                 )}
-                <a href={bookFileUrl(book.file)} download className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800">
+                <a href={bookFileUrl(book.file)} download className="inline-flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-medium text-slate-500 hover:bg-white hover:text-slate-800">
                   <Download className="h-4 w-4" /> PDF
                 </a>
                 <span className="ml-auto flex items-center gap-3 text-sm text-slate-400">

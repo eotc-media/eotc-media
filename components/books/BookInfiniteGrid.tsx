@@ -89,7 +89,7 @@ export default function BookInfiniteGrid({
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-4 flex-wrap">
+      <div className="flex items-center gap-2 mb-6 flex-wrap">
         <p className="text-xs text-slate-400">
           {initialTotal.toLocaleString()} book{initialTotal !== 1 ? "s" : ""}
         </p>
@@ -106,7 +106,7 @@ export default function BookInfiniteGrid({
           </SelectContent>
         </Select>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-8 min-[420px]:grid-cols-3 sm:gap-x-6 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
         {books.map(book => (
           <BookCard key={book.id} book={book} />
         ))}

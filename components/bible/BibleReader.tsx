@@ -871,7 +871,7 @@ export default function BibleReader({
       {/* ═══ MOBILE FLOATING ACTION BAR ══════════════════════════════ */}
       {selectedVerseIds.size > 0 && (
         <div
-          className="fixed bottom-[calc(var(--bottom-nav-h,0px)+4rem)] inset-x-0 lg:hidden z-20 px-3 pb-2"
+          className="fixed bottom-[calc(var(--bottom-bar-offset,0px)+4rem)] inset-x-0 lg:hidden z-20 px-3 pb-2 transition-[bottom] duration-300 ease-out"
           data-selection-zone
         >
           <div className="bg-slate-900 rounded-2xl shadow-xl overflow-hidden">
@@ -943,7 +943,7 @@ export default function BibleReader({
 
       {/* ═══ MOBILE BOTTOM BAR ═══════════════════════════════════════ */}
       <div
-        className="fixed bottom-[var(--bottom-nav-h,0px)] inset-x-0 bg-white/96 backdrop-blur-sm border-t border-slate-200 px-5 py-3 flex items-center justify-between lg:hidden z-30"
+        className="fixed bottom-[var(--bottom-bar-offset,0px)] transition-[bottom] duration-300 ease-out inset-x-0 bg-white/96 backdrop-blur-sm border-t border-slate-200 px-5 py-3 flex items-center justify-between lg:hidden z-30"
         data-selection-zone
       >
         <button

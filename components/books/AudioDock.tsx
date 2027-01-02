@@ -127,7 +127,7 @@ export default function AudioDock({ audio, work, signedIn }: { audio: Audio; wor
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-[var(--bottom-nav-h,0px)] z-30 border-t border-slate-200 bg-white/95 backdrop-blur">
+    <div className="fixed inset-x-0 bottom-[var(--bottom-bar-offset,0px)] transition-[bottom] duration-300 ease-out z-30 border-t border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 sm:px-6 lg:px-8 lg:pr-44">
         <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600" aria-hidden><Headphones className="h-4 w-4" /></span>
         {audio.tracks.length > 1 ? (

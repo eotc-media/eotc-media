@@ -406,16 +406,21 @@ html body[data-scroll-locked] {
 
 /* ── Phone bottom tab bar (components/BottomNav.tsx) ──────────────
    On pages that show the bar, give the page room under it and expose its
-   height as --bottom-nav-h so fixed bars (Bible chapter bar, book audio,
+   height as --bottom-nav-h (and --bottom-bar-offset, which follows the bar
+   as it hides on reading pages) so fixed bars (Bible chapter bar, book audio,
    quiz footer) can sit on top of it. The floating feedback button is
    hidden there: the header has a feedback icon instead, and the form opens
    under the header. */
-:root { --bottom-nav-h: 0px; }
+:root { --bottom-nav-h: 0px; --bottom-bar-offset: 0px; }
 @media (width < 64rem) {
   body:has([data-bottom-nav]) {
     --bottom-nav-h: calc(4rem + env(safe-area-inset-bottom));
+    --bottom-bar-offset: var(--bottom-nav-h);
     padding-bottom: var(--bottom-nav-h);
   }
+  /* While reading, the tab bar slides away and the reader's own bar drops to
+     the bottom edge (--bottom-bar-offset). */
+  body:has([data-bottom-nav][data-hidden]) { --bottom-bar-offset: env(safe-area-inset-bottom); }
   body:has([data-bottom-nav]) [data-feedback-trigger] { display: none; }
   body:has([data-bottom-nav]) [data-feedback-root] {
     top: 4.5rem;

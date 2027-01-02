@@ -35,6 +35,9 @@ import { useLocale } from "@/lib/i18n/LocaleContext"
 type Tab = { href: string; prefix?: string; label: string; icon: LucideIcon }
 
 const MORE_PREFIXES = ["/sermons", "/books", "/quiz", "/reading-plan", "/profile"]
+// A Bible chapter (/bible/<language>/<version>/<book>/<chapter>) or a book
+// being read (/books/<slug>/read).
+const READING_PAGE = /^\/bible\/[^/]+\/[^/]+\/[^/]+\/[^/]+|^\/books\/[^/]+\/read/
 
 export default function BottomNav() {
   const { t, locale, setLocale } = useLocale()
@@ -48,11 +51,42 @@ export default function BottomNav() {
   const moreOpen = openOn === pathname
   const setMoreOpen = (open: boolean) => setOpenOn(open ? pathname : null)
 
+  // On reading pages that have their own bar along the bottom (the Bible's
+  // chapter bar, a book's audio player), the tab bar slides away while the
+  // reader scrolls down and comes back on a scroll up or at the page's end,
+  // as reading apps do, so two bars are not stacked while reading.
+  const readingPage = READING_PAGE.test(pathname)
+  const [scrolledAway, setScrolledAway] = useState(false)
+  const hidden = readingPage && scrolledAway && !moreOpen
+  useEffect(() => {
+    if (!readingPage) return
+    let last = window.scrollY
+    let ticking = false
+    const onScroll = () => {
+      if (ticking) return
+      ticking = true
+      requestAnimationFrame(() => {
+        ticking = false
+        const y = window.scrollY
+        const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 24
+        if (y < 64 || atEnd) setScrolledAway(false)
+        else if (y - last > 6) setScrolledAway(true)
+        else if (last - y > 6) setScrolledAway(false)
+        last = y
+      })
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      setScrolledAway(false)
+    }
+  }, [readingPage, pathname])
+
   useEffect(() => {
     if (!moreOpen) return
     const prev = document.body.style.overflow
     document.body.style.overflow = "hidden"
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMoreOpen(false)
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenOn(null)
     document.addEventListener("keydown", onKey)
     return () => {
       document.body.style.overflow = prev
@@ -63,8 +97,8 @@ export default function BottomNav() {
   const tabs: Tab[] = [
     { href: "/", label: t("nav_home"), icon: House },
     { href: "/bible/amharic/1954/1/1", prefix: "/bible", label: t("nav_bible"), icon: BookOpen },
-    { href: "/hymns", prefix: "/hymns", label: t("nav_hymns"), icon: Music },
     { href: "/liturgy", prefix: "/liturgy", label: t("nav_liturgy"), icon: Church },
+    { href: "/hymns", prefix: "/hymns", label: t("nav_hymns"), icon: Music },
   ]
 
   const tabActive = (tab: Tab) =>
@@ -243,10 +277,11 @@ export default function BottomNav() {
       {/* ── Tab bar ────────────────────────────────────────── */}
       <nav
         data-bottom-nav
+        data-hidden={hidden ? "" : undefined}
         aria-label="Main"
-        className={`fixed inset-x-0 bottom-0 border-t border-slate-200/70 bg-white/90 backdrop-blur-xl backdrop-saturate-150 lg:hidden ${
+        className={`fixed inset-x-0 bottom-0 border-t border-slate-200/70 bg-white/90 backdrop-blur-xl backdrop-saturate-150 transition-transform duration-300 ease-out lg:hidden ${
           moreOpen ? "z-[57]" : "z-40"
-        }`}
+        } ${hidden ? "translate-y-full" : "translate-y-0"}`}
         style={{
           paddingBottom: "env(safe-area-inset-bottom)",
           paddingLeft: "env(safe-area-inset-left)",

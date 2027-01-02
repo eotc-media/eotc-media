@@ -220,6 +220,7 @@ export const translations = {
     liturgy_no_audio:       "No recording yet",
     liturgy_text_size:      "Text size",
     liturgy_reading_label:  "Reading",
+    liturgy_settings:       "Languages and text size",
 
     // ── Collections ──────────────────────────────
     col_save_title:       "Save to collection",
@@ -460,6 +461,7 @@ export const translations = {
     liturgy_no_audio:       "የድምፅ ቅጂ ገና አልተካተተም",
     liturgy_text_size:      "የፊደል መጠን",
     liturgy_reading_label:  "የንባብ ገጽታ",
+    liturgy_settings:       "ቋንቋና የፊደል መጠን",
 
     // ── Collections ──────────────────────────────
     col_save_title:       "ወደ ስብስብ ያስቀምጡ",

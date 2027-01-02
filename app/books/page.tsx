@@ -62,15 +62,15 @@ export default async function BooksPage({ searchParams }: PageProps) {
   const totalPages = Math.ceil(total / 24)
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-white">
       <Navbar />
       <div className="pt-16">
-        <div className="mx-auto max-w-7xl">
-          <main className="min-w-0 px-4 py-8 sm:px-6 lg:px-10">
-            <Link href="/books" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
+        <div className="border-b border-slate-100 bg-gradient-to-b from-[#f5f1ea] via-[#faf8f4] to-white">
+          <div className="mx-auto max-w-7xl px-4 pb-6 pt-6 sm:px-6 lg:px-10">
+            <Link href="/books" className="-ml-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-slate-500 hover:bg-white/70 hover:text-slate-900">
               <ArrowLeft className="h-4 w-4" /> Books
             </Link>
-            <div className="mb-6 mt-5 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+            <div className="mt-4 rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_30px_-18px_rgba(15,23,42,0.3)] ring-1 ring-slate-200/80 sm:p-4">
               <BookSearchFilters
                 categories={categories}
                 subCategories={subCategories}
@@ -78,14 +78,16 @@ export default async function BooksPage({ searchParams }: PageProps) {
                 categoriesByLanguage={categoriesByLanguage}
               />
             </div>
-            <BookInfiniteGrid
-              initialBooks={books}
-              initialTotal={total}
-              initialTotalPages={totalPages}
-              filters={{ language, category, subCategory, sort, search }}
-            />
-          </main>
+          </div>
         </div>
+        <main className="mx-auto min-w-0 max-w-7xl px-4 py-8 sm:px-6 lg:px-10">
+          <BookInfiniteGrid
+            initialBooks={books}
+            initialTotal={total}
+            initialTotalPages={totalPages}
+            filters={{ language, category, subCategory, sort, search }}
+          />
+        </main>
       </div>
     </div>
   )

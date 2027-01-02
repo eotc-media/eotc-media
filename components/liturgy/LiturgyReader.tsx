@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useRef, useMemo, useEffect } from "react"
-import { Play, Pause, BookOpenText, Check, Search, StickyNote, ChevronDown } from "lucide-react"
+import { createPortal } from "react-dom"
+import { Play, Pause, BookOpenText, Check, Search, StickyNote, ChevronDown, X } from "lucide-react"
 import { useLocale } from "@/lib/i18n/LocaleContext"
 
 // ── Types ──────────────────────────────────────────────
@@ -213,7 +214,6 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
   const [savedOffline, setSavedOffline] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const sectionTabsRef = useRef<HTMLDivElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
   const noteRef = useRef<HTMLDivElement>(null)
 
   const activeSection = useMemo(
@@ -299,14 +299,17 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
     }
   }, [])
 
+  // The phone settings sheet: Escape closes it, and the page behind it stays put.
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setMobileMenuOpen(false)
-      }
+    if (!mobileMenuOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileMenuOpen(false)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.body.style.overflow = prev
+      document.removeEventListener("keydown", onKey)
     }
-    if (mobileMenuOpen) document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [mobileMenuOpen])
 
   useEffect(() => {
@@ -531,42 +534,70 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
     <div className="min-h-screen bg-white">
       <audio ref={audioRef} onEnded={() => setPlayingAudioId(null)} />
 
-      {/* Mobile bar: sections plus the control panel behind one button */}
-      <div className="lg:hidden sticky top-16 z-30 bg-white border-b border-slate-100 flex items-center gap-2 px-4 py-2">
-        <div
-          ref={sectionTabsRef}
-          className="flex-1 min-w-0 flex flex-row items-center gap-1 overflow-x-auto scrollbar-hide"
-        >
-          {sectionList}
-        </div>
-        <div className="relative flex-shrink-0" ref={mobileMenuOpen ? menuRef : undefined}>
-          <button
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            className={`flex items-center gap-2 h-9 pl-3 pr-2.5 rounded-lg text-[13px] font-medium border cursor-pointer transition-colors ${
-              mobileMenuOpen
-                ? "bg-slate-900 text-white border-slate-900"
-                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-            }`}
+      {/* Mobile bar: sections, with the reading settings behind one button
+          at the end. The settings open as a sheet from the bottom, so they
+          never cover the list of sections. */}
+      <div className="lg:hidden sticky top-16 z-30 bg-white/95 backdrop-blur border-b border-slate-100 flex items-center gap-1 py-2 pl-4 pr-3">
+        <div className="relative flex-1 min-w-0">
+          <div
+            ref={sectionTabsRef}
+            className="flex flex-row items-center gap-1 overflow-x-auto scrollbar-hide pr-6"
           >
-            <span className="flex items-baseline gap-[1px] leading-none select-none" aria-hidden="true">
-              <span className="text-[15px] font-semibold">ሀ</span>
-              <span className="text-[11px] font-semibold">A</span>
-            </span>
-            <span
-              className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold ${
-                mobileMenuOpen ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-              }`}
-            >
-              {activeLanguageCount}
-            </span>
-          </button>
-          {mobileMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-72 max-h-[70vh] overflow-y-auto bg-white rounded-2xl border border-slate-200 p-4 z-50 shadow-lg">
-              {controls}
-            </div>
-          )}
+            {sectionList}
+          </div>
+          {/* A soft fade where the strip runs under the button */}
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent" />
         </div>
+        <button
+          onClick={() => setMobileMenuOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={mobileMenuOpen}
+          aria-label={t("liturgy_settings")}
+          className="flex flex-shrink-0 items-center gap-1.5 h-9 pl-3 pr-2 rounded-full text-[13px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 active:bg-slate-200 cursor-pointer transition-colors"
+        >
+          <span className="flex items-baseline gap-[1px] leading-none select-none" aria-hidden="true">
+            <span className="text-[15px] font-semibold">ሀ</span>
+            <span className="text-[11px] font-semibold">A</span>
+          </span>
+          <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold bg-white text-slate-500">
+            {activeLanguageCount}
+          </span>
+        </button>
       </div>
+
+      {mobileMenuOpen &&
+        createPortal(
+          <div className="lg:hidden">
+            <div
+              className="fixed inset-0 z-[60] bg-slate-900/30 backdrop-blur-[2px]"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-hidden
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={t("liturgy_settings")}
+              className="fixed inset-x-0 z-[61] mx-auto max-w-lg px-2"
+              style={{ bottom: "calc(env(safe-area-inset-bottom) + 0.5rem)" }}
+            >
+              <div className="max-h-[80dvh] overflow-y-auto rounded-3xl border border-slate-200/80 bg-white px-4 pb-5 pt-3 shadow-2xl shadow-slate-900/15">
+                <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-slate-200" />
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-sm font-semibold text-slate-900">{t("liturgy_settings")}</span>
+                  <button
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    aria-label={t("nav_close")}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                {controls}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       <div className="max-w-full mx-auto lg:grid lg:grid-cols-[220px_1fr_256px]">
 
