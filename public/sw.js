@@ -1,22 +1,29 @@
 // EOTC Media service worker: makes the site installable as an app, shows
-// reading plan reminders, and keeps a copy of the liturgy (Kidase) page so it
-// can be followed during the service with no connection.
+// reading plan reminders, and keeps copies of a few pages so they work with no
+// connection:
 //
-// Only the liturgy is saved. Every other page is always the live site; with no
-// connection they show a short offline page that links to the saved liturgy.
+// - the liturgy (/liturgy): every section and anaphora is in that one page;
+// - the solo quiz (/quiz): the questions themselves are kept by the page;
+// - the Bible reader: one copy of the page answers every chapter address
+//   offline, and the page shows the chapter in the address from the Bible text
+//   kept on the device (see components/bible/BibleReaderOffline.tsx).
 //
-// The liturgy page (/liturgy) carries every section and anaphora in one load,
-// and switching between them from the menu happens in the browser, so saving
-// that page plus the files it loads (scripts, styles, fonts, pictures) is
-// enough for the whole liturgy to work offline.
+// Each copy is saved with the files it loads (scripts, styles, fonts,
+// pictures). Every other page is always the live site; with no connection it
+// shows a short offline page that links to what is saved.
 
-const LITURGY_CACHE = "liturgy-offline-v1"
+const PAGES_CACHE = "pages-offline-v1"
+const BIBLE_DATA_CACHE = "bible-data-v1"
 const LITURGY_PATH = "/liturgy"
-// How long to wait for the network before showing the saved liturgy, so a weak
+const QUIZ_PATH = "/quiz"
+const BIBLE_SHELL = "/__offline/bible-shell"
+const BIBLE_CHAPTER = /^\/bible\/([a-z]+)\/([A-Za-z0-9]+)\/(\d+)\/(\d+)\/?$/
+// How long to wait for the network before showing a saved copy, so a weak
 // connection in church does not leave the page blank.
 const NETWORK_WAIT_MS = 4000
-// A fresh copy fetched this recently is not fetched again.
-const RESAVE_GAP_MS = 60 * 1000
+// A copy saved this recently is not fetched again. The Bible page is the same
+// for every chapter, so its copy is refreshed less often.
+const RESAVE_GAP_MS = { [LITURGY_PATH]: 60 * 1000, [QUIZ_PATH]: 60 * 1000, [BIBLE_SHELL]: 6 * 60 * 60 * 1000 }
 
 self.addEventListener("install", () => self.skipWaiting())
 self.addEventListener("activate", (event) =>
@@ -25,7 +32,9 @@ self.addEventListener("activate", (event) =>
       .keys()
       .then((names) =>
         Promise.all(
-          names.filter((n) => n.startsWith("liturgy-offline-") && n !== LITURGY_CACHE).map((n) => caches.delete(n)),
+          names
+            .filter((n) => n.startsWith("liturgy-offline-") || (n.startsWith("pages-offline-") && n !== PAGES_CACHE))
+            .map((n) => caches.delete(n)),
         ),
       )
       .then(() => self.clients.claim()),
@@ -34,8 +43,8 @@ self.addEventListener("activate", (event) =>
 
 // ── Which requests are handled ───────────────────────────
 
-// Files the liturgy page may need that are worth keeping. /_next/ files are
-// tied to one build; the rest are plain files in public/.
+// Files a saved page may need that are worth keeping. /_next/ files are tied
+// to one build; the rest are plain files in public/.
 function isAsset(pathname) {
   return (
     pathname.startsWith("/_next/static/") ||
@@ -59,6 +68,14 @@ function sameOriginAsset(url) {
   }
 }
 
+// The saved page that answers an address, if any.
+function pageKeyFor(pathname) {
+  if (pathname === LITURGY_PATH) return LITURGY_PATH
+  if (pathname === QUIZ_PATH) return QUIZ_PATH
+  if (BIBLE_CHAPTER.test(pathname)) return BIBLE_SHELL
+  return null
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request
   if (req.method !== "GET") return
@@ -66,8 +83,9 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return
 
   if (req.mode === "navigate") {
-    if (url.pathname === LITURGY_PATH) event.respondWith(liturgyPage(event))
-    else event.respondWith(fetch(req).catch(() => offlinePage()))
+    const key = pageKeyFor(url.pathname)
+    if (key) event.respondWith(savedPageNavigation(event, key, url))
+    else event.respondWith(fetch(req).catch(() => offlinePage(url.pathname)))
     return
   }
   if (url.pathname.startsWith("/_next/static/")) {
@@ -79,60 +97,80 @@ self.addEventListener("fetch", (event) => {
 })
 
 async function savedFirst(event) {
-  const cache = await caches.open(LITURGY_CACHE)
+  const cache = await caches.open(PAGES_CACHE)
   const hit = await cache.match(event.request)
   if (hit) return hit
   const res = await fetch(event.request)
-  keepIfForLiturgy(event, res)
+  keepIfForSavedPage(event, res)
   return res
 }
 
 async function networkFirst(event) {
   try {
     const res = await fetch(event.request)
-    keepIfForLiturgy(event, res)
+    keepIfForSavedPage(event, res)
     return res
   } catch (err) {
-    const hit = await (await caches.open(LITURGY_CACHE)).match(event.request, { ignoreVary: true })
+    const hit = await (await caches.open(PAGES_CACHE)).match(event.request, { ignoreVary: true })
     if (hit) return hit
     throw err
   }
 }
 
-// A file the liturgy page loads later on (a picture, a script loaded on demand)
-// is kept as it arrives, so it is there offline too.
-function keepIfForLiturgy(event, res) {
+// A file a saved page loads later on (a picture, a script loaded on demand) is
+// kept as it arrives, so it is there offline too.
+function keepIfForSavedPage(event, res) {
   if (!res || !res.ok || res.type !== "basic" || !event.clientId) return
   const copy = res.clone()
   event.waitUntil(
     self.clients
       .get(event.clientId)
       .then((client) => {
-        if (!client || new URL(client.url).pathname !== LITURGY_PATH) return
-        return caches.open(LITURGY_CACHE).then((cache) => cache.put(event.request, copy))
+        if (!client || !pageKeyFor(new URL(client.url).pathname)) return
+        return caches.open(PAGES_CACHE).then((cache) => cache.put(event.request, copy))
       })
       .catch(() => {}),
   )
 }
 
-// ── The liturgy page ─────────────────────────────────────
+// ── Saved pages ──────────────────────────────────────────
 
-async function savedLiturgy() {
-  const cache = await caches.open(LITURGY_CACHE)
-  return cache.match(LITURGY_PATH, { ignoreSearch: true, ignoreVary: true })
+async function savedPage(key) {
+  const cache = await caches.open(PAGES_CACHE)
+  return cache.match(key, { ignoreSearch: true, ignoreVary: true })
 }
 
-async function liturgyPage(event) {
+function savedAt(res) {
+  return res ? Number(res.headers.get("X-Saved-At")) || 0 : 0
+}
+
+// Whether the saved copy can show this address. For the Bible that needs the
+// chapter's text on the device too.
+async function canShowOffline(key, url) {
+  if (key !== BIBLE_SHELL) return true
+  const m = url.pathname.match(BIBLE_CHAPTER)
+  const data = await caches.open(BIBLE_DATA_CACHE)
+  return !!(await data.match(`/__offline/bible/${m[1]}/${m[2]}/${m[3]}/${m[4]}`))
+}
+
+async function savedPageNavigation(event, key, url) {
+  const saved = await savedPage(key)
+  const stale = Date.now() - savedAt(saved) >= RESAVE_GAP_MS[key]
   const network = fetch(event.request).then((res) => {
-    if (res.ok && res.type === "basic") event.waitUntil(saveLiturgy(res.clone(), []).catch(() => {}))
+    if (res.ok && res.type === "basic" && stale) {
+      event.waitUntil(savePage(key, url.pathname, res.clone(), []).catch(() => {}))
+    }
     return res
   })
   event.waitUntil(network.catch(() => {}))
 
-  const saved = await savedLiturgy()
-  if (!saved) return network.catch(() => offlinePage())
+  if (!saved) return network.catch(() => offlinePage(url.pathname))
+  if (!(await canShowOffline(key, url))) {
+    // Only the network can show this one; the page explains if it fails.
+    return network.catch(() => saved)
+  }
 
-  // With a saved copy, the live page wins if it arrives in time.
+  // With a usable saved copy, the live page wins if it arrives in time.
   let timer
   const slow = new Promise((resolve) => {
     timer = setTimeout(() => resolve(null), NETWORK_WAIT_MS)
@@ -144,11 +182,11 @@ async function liturgyPage(event) {
 
 let saving = null
 
-// Save the given liturgy page and every file it loads. The saved copy is only
+// Save a page under `key` with every file it loads. The saved copy is only
 // replaced once all of its scripts and styles are in hand, so a failed save
 // never leaves a page that cannot run. Saves run one at a time.
-function saveLiturgy(htmlResponse, extraUrls) {
-  const run = (saving || Promise.resolve()).catch(() => {}).then(() => doSave(htmlResponse, extraUrls))
+function savePage(key, source, htmlResponse, extraUrls) {
+  const run = (saving || Promise.resolve()).catch(() => {}).then(() => doSave(key, source, htmlResponse, extraUrls))
   saving = run
   run.finally(() => {
     if (saving === run) saving = null
@@ -156,9 +194,11 @@ function saveLiturgy(htmlResponse, extraUrls) {
   return run
 }
 
-async function doSave(htmlResponse, extraUrls) {
+const manifestKey = (key) => "/__offline/manifest" + key
+
+async function doSave(key, source, htmlResponse, extraUrls) {
   const html = await htmlResponse.text()
-  const cache = await caches.open(LITURGY_CACHE)
+  const cache = await caches.open(PAGES_CACHE)
 
   const wanted = new Set(assetsInHtml(html))
   const optional = new Set()
@@ -202,15 +242,24 @@ async function doSave(htmlResponse, extraUrls) {
 
   await Promise.all(toStore.map(([path, res]) => cache.put(path, res)))
   await cache.put(
-    LITURGY_PATH,
+    manifestKey(key),
+    new Response(JSON.stringify([...seen]), { headers: { "Content-Type": "application/json" } }),
+  )
+  await cache.put(
+    key,
     new Response(html, {
       status: 200,
-      headers: { "Content-Type": "text/html; charset=utf-8", "X-Saved-At": String(Date.now()) },
+      headers: { "Content-Type": "text/html; charset=utf-8", "X-Saved-At": String(Date.now()), "X-Source": source },
     }),
   )
 
-  // Drop build files that the new copy no longer uses. Pictures and icons stay.
-  const keep = new Set([...seen].map((p) => new URL(p, self.location.origin).href))
+  // Drop build files that no saved page uses any more. Pictures and icons stay.
+  const keep = new Set()
+  for (const k of [LITURGY_PATH, QUIZ_PATH, BIBLE_SHELL]) {
+    const m = await cache.match(manifestKey(k))
+    if (!m) continue
+    for (const p of await m.json()) keep.add(new URL(p, self.location.origin).href)
+  }
   for (const req of await cache.keys()) {
     const u = new URL(req.url)
     if (u.pathname.startsWith("/_next/") && !keep.has(u.href)) await cache.delete(req)
@@ -246,23 +295,41 @@ function urlsInCss(css, cssPath) {
   return found
 }
 
-// The liturgy page asks for a copy to be kept each time it opens, passing the
+// A page asks for a copy of itself to be kept each time it opens, passing the
 // files it has loaded so far. The answer lets it say that it is saved.
 self.addEventListener("message", (event) => {
   const data = event.data
-  if (!data || data.type !== "save-liturgy") return
+  if (!data) return
+  let key, source
+  if (data.type === "save-page") {
+    key = data.key
+    source = typeof data.source === "string" ? data.source : data.key
+    const ok =
+      key === LITURGY_PATH || key === QUIZ_PATH
+        ? source === key
+        : key === BIBLE_SHELL && typeof source === "string" && BIBLE_CHAPTER.test(source)
+    if (!ok) return
+  } else if (data.type === "save-liturgy") {
+    // Sent by pages from before "save-page".
+    key = source = LITURGY_PATH
+  } else {
+    return
+  }
   const extra = Array.isArray(data.urls) ? data.urls.filter((u) => typeof u === "string") : []
-  const reply = (ok) => event.source && event.source.postMessage({ type: "liturgy-saved", ok })
-  event.waitUntil(saveFromPage(extra).then(() => reply(true), () => reply(false)))
+  const reply = (ok) => {
+    if (!event.source) return
+    event.source.postMessage({ type: "page-saved", key, ok })
+    if (data.type === "save-liturgy") event.source.postMessage({ type: "liturgy-saved", ok })
+  }
+  event.waitUntil(saveFromPage(key, source, extra).then(() => reply(true), () => reply(false)))
 })
 
-async function saveFromPage(extra) {
+async function saveFromPage(key, source, extra) {
   if (saving) await saving.catch(() => {})
-  const saved = await savedLiturgy()
-  const savedAt = saved ? Number(saved.headers.get("X-Saved-At")) || 0 : 0
-  if (saved && Date.now() - savedAt < RESAVE_GAP_MS) {
-    // Just saved when the page was opened: only add the files the page named.
-    const cache = await caches.open(LITURGY_CACHE)
+  const saved = await savedPage(key)
+  if (saved && Date.now() - savedAt(saved) < RESAVE_GAP_MS[key]) {
+    // Saved recently: only add the files the page named.
+    const cache = await caches.open(PAGES_CACHE)
     await Promise.all(
       extra.map(async (u) => {
         const p = sameOriginAsset(u)
@@ -275,26 +342,40 @@ async function saveFromPage(extra) {
     )
     return
   }
-  const res = await fetch(LITURGY_PATH, { credentials: "same-origin", cache: "no-store" })
-  if (!res.ok) throw new Error("liturgy page " + res.status)
-  await saveLiturgy(res, extra)
+  const res = await fetch(source, { credentials: "same-origin", cache: "no-store" })
+  if (!res.ok) throw new Error(source + " " + res.status)
+  await savePage(key, source, res, extra)
 }
 
 // ── Offline page for everything else ─────────────────────
 
-async function offlinePage() {
-  const hasLiturgy = !!(await savedLiturgy())
+async function offlinePage(pathname) {
+  const [liturgy, bible, quiz] = await Promise.all([savedPage(LITURGY_PATH), savedPage(BIBLE_SHELL), savedPage(QUIZ_PATH)])
+  const links = []
+  if (liturgy) links.push(`<a href="${LITURGY_PATH}">ቅዳሴ · Liturgy</a>`)
+  if (bible) {
+    const src = bible.headers.get("X-Source") || ""
+    if (BIBLE_CHAPTER.test(src)) links.push(`<a href="${src}">መጽሐፍ ቅዱስ · Bible</a>`)
+  }
+  if (quiz) links.push(`<a href="${QUIZ_PATH}">ጥያቄዎች · Quiz</a>`)
+  const rooms = pathname.startsWith("/quiz/rooms")
+  const message = rooms
+    ? "የቡድን ጥያቄ ክፍሎች ኢንተርኔት ያስፈልጋቸዋል።<br>Quiz rooms with other players need a connection."
+    : links.length
+      ? "እነዚህ በዚህ መሣሪያ ላይ ተቀምጠዋል።<br>These are saved on this device."
+      : "This page needs a connection."
   const html = `<!DOCTYPE html>
 <html lang="am"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EOTC Media · Offline</title>
 <style>
 body{font-family:system-ui,-apple-system,"Noto Sans Ethiopic",sans-serif;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#0f172a;text-align:center;padding:24px;box-sizing:border-box}
 h1{font-size:20px;margin:0 0 8px}p{color:#64748b;margin:0 0 24px;line-height:1.5}
-a{display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:600}
+nav{display:flex;flex-direction:column;gap:10px;align-items:center}
+a{display:inline-block;min-width:200px;background:#2563eb;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:600}
 </style></head><body><main>
 <h1>ከመስመር ውጭ ነዎት · You're offline</h1>
-<p>${hasLiturgy ? "ቅዳሴው በዚህ መሣሪያ ላይ ተቀምጧል።<br>The liturgy is saved on this device." : "This page needs a connection."}</p>
-${hasLiturgy ? `<a href="${LITURGY_PATH}">ቅዳሴ ክፈት · Open the Liturgy (Kidase)</a>` : ""}
+<p>${message}</p>
+<nav>${links.join("\n")}</nav>
 </main></body></html>`
   return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } })
 }

@@ -4,6 +4,7 @@ import { useState, useRef, useMemo, useEffect } from "react"
 import { createPortal } from "react-dom"
 import { Play, Pause, BookOpenText, Check, Search, StickyNote, ChevronDown, X } from "lucide-react"
 import { useLocale } from "@/lib/i18n/LocaleContext"
+import { useSaveForOffline } from "@/lib/offline"
 
 // ── Types ──────────────────────────────────────────────
 
@@ -211,7 +212,6 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
   const [fontSizeIdx, setFontSizeIdx] = useState(1)
   const [query, setQuery] = useState("")
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [savedOffline, setSavedOffline] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const sectionTabsRef = useRef<HTMLDivElement>(null)
   const noteRef = useRef<HTMLDivElement>(null)
@@ -270,33 +270,10 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
 
   // Ask the service worker (public/sw.js) to keep a copy of this page and the
   // files it has loaded, so the whole liturgy can be followed with no
-  // connection. It asks again when a new service worker takes over.
+  // connection. The role pictures load later, so they are fetched now too.
+  const savedOffline = useSaveForOffline("/liturgy")
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return
-    const sw = navigator.serviceWorker
-    function onMessage(event: MessageEvent) {
-      if (event.data?.type === "liturgy-saved" && event.data.ok) setSavedOffline(true)
-    }
-    function askToSave() {
-      sw.ready
-        .then((reg) => {
-          const urls = [
-            ...Object.values(ROLE_IMAGE),
-            ...performance.getEntriesByType("resource").map((e) => e.name),
-          ]
-          reg.active?.postMessage({ type: "save-liturgy", urls })
-        })
-        .catch(() => {})
-    }
-    sw.addEventListener("message", onMessage)
-    sw.addEventListener("controllerchange", askToSave)
-    if (document.readyState === "complete") askToSave()
-    else window.addEventListener("load", askToSave, { once: true })
-    return () => {
-      sw.removeEventListener("message", onMessage)
-      sw.removeEventListener("controllerchange", askToSave)
-      window.removeEventListener("load", askToSave)
-    }
+    Object.values(ROLE_IMAGE).forEach((src) => { new window.Image().src = src })
   }, [])
 
   // The phone settings sheet: Escape closes it, and the page behind it stays put.

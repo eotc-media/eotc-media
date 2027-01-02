@@ -4,7 +4,7 @@ import { auth } from "@/auth"
 import { getBooks, getBook, getChapterVerses } from "@/lib/api/bible"
 import { BibleLanguage, BibleVersion } from "@/types/models/bible"
 import Navbar from "@/components/Navbar"
-import BibleReader from "@/components/bible/BibleReader"
+import BibleReaderOffline from "@/components/bible/BibleReaderOffline"
 import { bibleLang } from "@/lib/content-lang"
 
 interface PageProps {
@@ -103,7 +103,7 @@ export default async function BibleChapterPage({ params, searchParams }: PagePro
       <Navbar />
       {/* pt-16 accounts for the fixed Navbar (h-16) */}
       <div lang={bibleLang(language)} className="pt-16">
-        <BibleReader
+        <BibleReaderOffline
           currentBook={currentBook}
           currentChapter={chapterNum}
           currentBookName={currentBookName}

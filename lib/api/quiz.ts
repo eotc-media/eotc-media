@@ -220,3 +220,25 @@ export async function getQuizMetadata(): Promise<{
   ])
   return { questionTypes, approvalStatuses, difficulties }
 }
+
+// Every accepted question with its choices, for the solo quiz to keep on the
+// device and play with no connection. The filters are matched on the device,
+// so each question carries the ids of its languages, categories and
+// sub-categories.
+export async function getOfflineQuestions(): Promise<QzQuestion[]> {
+  const approved = await prisma.qzApprovalStatus.findFirst({
+    where: { name: 'Accepted' },
+  })
+  const raws = await prisma.qzQuestion.findMany({
+    where: approved ? { approvalStatusId: approved.id } : {},
+    orderBy: { id: 'asc' },
+    include: {
+      difficulty: true,
+      choices: { orderBy: { id: 'asc' } },
+      languages: { include: { language: true } },
+      categories: { include: { category: true } },
+      subCategories: { include: { subCategory: true } },
+    },
+  })
+  return raws.map(mapQuestion)
+}

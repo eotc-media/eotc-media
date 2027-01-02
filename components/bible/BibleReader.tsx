@@ -37,6 +37,7 @@ import VerseList, { VerseViewMode } from "./VerseList"
 import BibleSearchSheet from "./BibleSearchSheet"
 import CollectionDialog from "./CollectionDialog"
 import VoiceNavigateButton from "./VoiceNavigateButton"
+import BibleOfflinePanel from "./BibleOfflinePanel"
 import { useLocale } from "@/lib/i18n/LocaleContext"
 
 // ── Highlight colours ─────────────────────────────────────────────
@@ -564,6 +565,8 @@ export default function BibleReader({
           </button>
         </div>
       </div>
+
+      <BibleOfflinePanel language={language} version={version} />
 
       {/* Commentary placeholder */}
       <div className="rounded-xl border border-dashed border-slate-200 p-4">

@@ -1,9 +1,10 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { CheckCircle, XCircle, Loader2, RefreshCw } from "lucide-react"
+import { CheckCircle, XCircle, Loader2, RefreshCw, Check } from "lucide-react"
 import { ScrollableSelect } from "@/components/ui/scrollable-select"
 import { useLocale } from "@/lib/i18n/LocaleContext"
+import { loadQuizQuestions, saveQuizQuestions, useSaveForOffline } from "@/lib/offline"
 import type { QzQuestion, QzChoice, QzCategory, QzSubCategory, QzLanguage, QzDifficulty } from "@/types/models/quiz"
 
 interface Props {
@@ -23,7 +24,7 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export default function QuizBatchClient({ categories, subCategories, languages, difficulties }: Props) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   const [languageId, setLanguageId] = useState("")
   const [categoryId, setCategoryId] = useState("")
   const [subCategoryId, setSubCategoryId] = useState("")
@@ -38,6 +39,15 @@ export default function QuizBatchClient({ categories, subCategories, languages, 
   const [answers, setAnswers] = useState<Record<number, number>>({})
   const [submitted, setSubmitted] = useState(false)
   const [score, setScore] = useState(0)
+
+  // The page and every question are kept on the device, so a solo quiz can be
+  // played with no connection; questions are then drawn from that copy.
+  const pageSaved = useSaveForOffline("/quiz")
+  const [questionsSaved, setQuestionsSaved] = useState(false)
+  const [playingOffline, setPlayingOffline] = useState(false)
+  useEffect(() => {
+    saveQuizQuestions().then(setQuestionsSaved).catch(() => {})
+  }, [])
 
   // Cascade like hymns and books: nothing to pick until a language narrows it.
   // Categories with no language of their own stay available once one is chosen.
@@ -77,16 +87,40 @@ export default function QuizBatchClient({ categories, subCategories, languages, 
     if (subCategoryId) params.set("subCategory", subCategoryId)
     if (difficultyId) params.set("difficulty", difficultyId)
 
+    function show(qs: QzQuestion[], offline: boolean) {
+      setQuestions(qs)
+      const sc: Record<number, QzChoice[]> = {}
+      qs.forEach(q => { sc[q.id] = shuffle(q.choices ?? []) })
+      setShuffledChoices(sc)
+      setPlayingOffline(offline)
+      setLoaded(true)
+    }
+
     try {
-      const res = await fetch(`/api/quiz?${params}`)
-      if (res.ok) {
-        const data = await res.json()
-        const qs: QzQuestion[] = data.questions
-        setQuestions(qs)
-        const sc: Record<number, QzChoice[]> = {}
-        qs.forEach(q => { sc[q.id] = shuffle(q.choices ?? []) })
-        setShuffledChoices(sc)
-        setLoaded(true)
+      try {
+        const res = await fetch(`/api/quiz?${params}`)
+        if (res.ok) {
+          const data = await res.json()
+          show(data.questions, false)
+          return
+        }
+      } catch {
+        // No connection: fall through to the questions kept on the device.
+      }
+      const saved = await loadQuizQuestions<QzQuestion>().catch(() => null)
+      if (saved) {
+        const lang = languageId ? parseInt(languageId) : null
+        const cat = categoryId ? parseInt(categoryId) : null
+        const sub = subCategoryId ? parseInt(subCategoryId) : null
+        const diff = difficultyId ? parseInt(difficultyId) : null
+        const matching = saved.filter(q =>
+          (lang === null || (q.languages ?? []).some(l => l.id === lang)) &&
+          (cat === null || (q.categories ?? []).some(c => c.id === cat)) &&
+          (sub === null || (q.subCategories ?? []).some(c => c.id === sub)) &&
+          (diff === null || q.difficultyId === diff)
+        )
+        // The same ten the server would draw.
+        show(shuffle(matching).slice(0, 10), true)
       }
     } finally {
       setLoading(false)
@@ -171,6 +205,15 @@ export default function QuizBatchClient({ categories, subCategories, languages, 
         </div>
         {loading && <Loader2 className="w-5 h-5 animate-spin text-slate-400" />}
       </div>
+
+      {(playingOffline || (pageSaved && questionsSaved)) && (
+        <p className="-mt-3 mb-5 flex items-center gap-2 text-xs text-slate-500">
+          <Check className="h-3.5 w-3.5 flex-shrink-0 text-emerald-600" strokeWidth={3} />
+          {playingOffline
+            ? locale === "am" ? "ያለ ኢንተርኔት፦ ጥያቄዎቹ በዚህ መሣሪያ ከተቀመጡት ናቸው" : "Offline: questions come from this device"
+            : locale === "am" ? "ጥያቄዎቹ ያለ ኢንተርኔት ለመለማመድ በዚህ መሣሪያ ተቀምጠዋል" : "Questions saved on this device for offline practice"}
+        </p>
+      )}
 
       {/* Score banner */}
       {submitted && (

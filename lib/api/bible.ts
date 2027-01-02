@@ -193,3 +193,25 @@ export async function getHighlightedVerses(
 
   return grouped
 }
+
+// One book of one translation, for keeping on the device: each chapter's verses
+// as [verse id, verse number, text].
+export async function getOfflineBook(language: BibleLanguage, version: BibleVersion, bookId: number) {
+  const translation = await resolveTranslation(language, version)
+  if (!translation) return null
+  const verses = await prisma.blVerse.findMany({
+    where: { bookId },
+    orderBy: [{ chapter: 'asc' }, { verse: 'asc' }],
+    select: {
+      id: true,
+      chapter: true,
+      verse: true,
+      texts: { where: { translationId: translation.id }, select: { text: true } },
+    },
+  })
+  const chapters: Record<number, [number, number, string][]> = {}
+  for (const v of verses) {
+    ;(chapters[v.chapter] ??= []).push([v.id, v.verse, v.texts[0]?.text || ''])
+  }
+  return { bookId, chapters }
+}
