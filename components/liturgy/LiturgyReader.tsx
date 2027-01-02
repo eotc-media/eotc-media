@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useRef, useMemo, useEffect } from "react"
-import { Play, Pause, BookOpenText, Check, Search, StickyNote, ChevronDown, CloudOff } from "lucide-react"
+import { Play, Pause, BookOpenText, Check, Search, StickyNote, ChevronDown } from "lucide-react"
 import { useLocale } from "@/lib/i18n/LocaleContext"
 
 // ── Types ──────────────────────────────────────────────
@@ -520,7 +520,7 @@ export function LiturgyReader({ sections }: LiturgyReaderProps) {
 
       {savedOffline && (
         <p className="flex items-center gap-2 text-[11px] text-slate-500 px-1">
-          <CloudOff className="h-3.5 w-3.5 flex-shrink-0 text-emerald-600" />
+          <Check className="h-3.5 w-3.5 flex-shrink-0 text-emerald-600" strokeWidth={3} />
           {locale === "am" ? "ያለ ኢንተርኔት ለማንበብ በዚህ መሣሪያ ተቀምጧል" : "Saved on this device for reading offline"}
         </p>
       )}
