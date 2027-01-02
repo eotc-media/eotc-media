@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const shelf = await load(params)
   if (!shelf) return { title: "Author not found" }
   return {
-    title: `${shelf.en} — Spiritual Books | EOTC Media`,
+    title: `${shelf.en} — Spiritual Books`,
     alternates: { canonical: shelf.href },
   }
 }
